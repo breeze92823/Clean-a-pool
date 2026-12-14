@@ -13,7 +13,8 @@ export const BOUNDS = { minX: -47, maxX: 47, minZ: -57, maxZ: 52 } // walkable b
 // Coins (money) and Wins are the game's only currencies. Nothing is ever bought with a premium
 // currency (project rule): the reference's Emeralds are Wins here (earned from daily rewards, the
 // wheel and the pass, spent on upgrades and robots) and every Robux price is a Coins price.
-export const START_COINS = 1500
+// A new player owns no money: every Coin and Win is earned.
+export const START_COINS = 0
 export const START_WINS = 0
 // cost = { coins } or { wins }.
 export const costText = (c) => (c.wins ? `${c.wins.toLocaleString('en-US')} Wins` : `${(c.coins || 0).toLocaleString('en-US')} Coins`)

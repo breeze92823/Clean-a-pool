@@ -11,7 +11,6 @@ import { createLighting } from './lighting.js'
 import { createWorld } from './world.js'
 import { createLobby } from './lobby/index.js'
 import { createLevel } from './level/index.js'
-import { LOCATIONS } from './lobby/data.js'
 import { state as saveState } from './lobby/state.js'
 import { connect as connectServer, identify, net, send, sendPose } from './net.js'
 import { cloudReady } from './cloudsave.js'
@@ -236,13 +235,12 @@ renderer.setAnimationLoop(() => {
 
 window.addEventListener('beforeunload', bloxity.teardown)
 
-// New players start in the plaza, then head out on their first job: the intro cutscene + tutorial.
-// Wait for the server save first: it is the only record that a returning player has done it.
-if (!saveState.tutorialDone) {
-  Promise.all([cloudReady(15000), new Promise((r) => setTimeout(r, 1500))]).then(() => {
-    if (!saveState.tutorialDone && !level.active) lobby.launch({ kind: 'tutorial', location: LOCATIONS[0], names: ['You'] })
-  })
-}
+// Everyone starts in the plaza and leaves it by their own team pick (a depot party pad); a new
+// player's first job then opens with the intro cutscene (level/index.js). Point them to the pads,
+// once the server save has said whether they are new.
+Promise.all([cloudReady(15000), new Promise((r) => setTimeout(r, 1500))]).then(() => {
+  if (!saveState.tutorialDone && !level.active && !lobby.mineParty()) lobby.hud.toast('Step on a party pad at the depot to start your first job!', '#7dd8ff')
+})
 
 // Dev-only console hook, e.g. __game.teleport(-24, 0, 6, Math.PI / 2)
 if (import.meta.env.DEV) {

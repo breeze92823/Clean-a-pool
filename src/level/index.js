@@ -657,8 +657,9 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     lockMode('player')
     resetPlayer({ x: SPAWN.x + OX, y: SPAWN.y, z: SPAWN.z + OZ }, SPAWN.facing)
     syncYawToPlayer()
-    // New players see the intro cutscene first (once), then the job starts in the truck.
-    if (j.kind === 'tutorial' && !S.state.introSeen) {
+    // A new player's first job (after their team pick in the lobby) opens with the intro
+    // cutscene, once; then the job starts in the truck.
+    if (!S.state.introSeen && !S.state.tutorialDone) {
       hud.show(false)
       intro.play(() => {
         S.flag('introSeen')
