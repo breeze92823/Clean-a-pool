@@ -15,6 +15,7 @@ import { player } from '../player.js'
 import { net, on as onNet, online, send, serverNow } from '../net.js'
 import { LOCATIONS, PARTY } from './data.js'
 import * as S from './state.js'
+import * as analytics from '../analytics.js'
 
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)
 const locById = (id) => LOCATIONS.find((l) => l.id === id) || null
@@ -82,6 +83,7 @@ export function createParties({ depot, hud, panels, sfx, glowFx, waves, P, launc
 
   // --- Player actions (server or local) ------------------------------------------------------------
   function enter(i) {
+    if (!S.state.tutorialDone) analytics.ftue('PadEntered')
     if (online()) {
       pending = i
       send('padEnter', { pad: i })

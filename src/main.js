@@ -1,6 +1,7 @@
 import { ACESFilmicToneMapping, Clock, Group, PCFSoftShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer } from 'three'
 import { CAMERA, graphicsPreset, RENDER } from './config.js'
 import * as bloxity from './bloxity.js'
+import * as analytics from './analytics.js'
 import { install as installInput, onKey } from './input.js'
 import { installTouch } from './touch.js'
 import { createPlayerBody, interpolate as interpolatePlayer, player, resetPlayer, respawn } from './player.js'
@@ -11,7 +12,7 @@ import { createLighting } from './lighting.js'
 import { createWorld } from './world.js'
 import { createLobby } from './lobby/index.js'
 import { createLevel } from './level/index.js'
-import { state as saveState } from './lobby/state.js'
+import { onChange as onSaveChange, state as saveState } from './lobby/state.js'
 import { connect as connectServer, identify, net, send, sendPose } from './net.js'
 import { cloudReady } from './cloudsave.js'
 import { createPostFx } from './postfx.js'
@@ -49,6 +50,10 @@ function applySetting(key, value) {
 }
 bloxity.onSetting(applySetting)
 bloxity.init()
+// GameAnalytics waits for Bloxity sign-in (its user id) without holding up the boot.
+void analytics.init()
+analytics.setClass(saveState.cls)
+onSaveChange(() => analytics.setClass(saveState.cls))
 
 // --- Renderer ---------------------------------------------------------------
 const preset = graphicsPreset(bloxity.settings.graphics_quality)
@@ -239,6 +244,7 @@ window.addEventListener('beforeunload', bloxity.teardown)
 // player's first job then opens with the intro cutscene (level/index.js). Point them to the pads,
 // once the server save has said whether they are new.
 Promise.all([cloudReady(15000), new Promise((r) => setTimeout(r, 1500))]).then(() => {
+  if (!saveState.tutorialDone) analytics.ftue('Loaded')
   if (!saveState.tutorialDone && !level.active && !lobby.mineParty()) lobby.hud.toast('Step on a party pad at the depot to start your first job!', '#7dd8ff')
 })
 

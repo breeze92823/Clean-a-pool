@@ -9,6 +9,7 @@
 // The level builds everything (yard, pool, trash, FX) and hands this module the
 // pieces; main.js gives it the camera while `playing`. SKIP ends it at once.
 import { BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3 } from 'three'
+import * as analytics from '../analytics.js'
 import { INTRO_SKY, TIME_OF_DAY } from '../config.js'
 import { makeAnimator } from '../avatar/animator.js'
 import { person } from '../lobby/plaza.js'
@@ -339,6 +340,7 @@ export function createIntro({ root, camera, lighting, sfx, setTrack, OX, OZ, lev
     e.stopPropagation()
     if (!playing) return
     sfx.click?.()
+    analytics.design('Intro:Skipped')
     stop()
   })
   let subText = ''

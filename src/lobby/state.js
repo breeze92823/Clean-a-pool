@@ -8,6 +8,7 @@
 import { ACHIEVEMENTS, PASS, seasonReward } from './data.js'
 import { knobs } from '../knobs.js'
 import * as R from '../rules/rules.js'
+import * as analytics from '../analytics.js'
 
 const listeners = new Set()
 export const onChange = (fn) => (listeners.add(fn), () => listeners.delete(fn))
@@ -66,19 +67,31 @@ const context = (extra) => ({ now: Date.now() + clockOffset, knobs, session, ran
 
 // Applies an action here and, when the server keeps this player, sends it there too.
 function run(type, args = {}, extra) {
+  const before = { coins: state.coins, wins: state.wins }
+  // Franchise Expansion also resets Coins: only its price is spent.
+  const price = type === 'expandFranchise' ? R.franchiseCost(state) : 0
   const result = R.apply(state, type, args, context(extra))
   if (result !== false) {
     changed(type)
     if (authority && R.CLIENT_ACTIONS.has(type)) void authority(type, args)
+    analytics.action(type, args, result, price ? { coins: -price, wins: 0 } : walletChange(before))
   }
   return result
 }
+const walletChange = (before) => ({ coins: state.coins - before.coins, wins: state.wins - before.wins })
 // An outcome the server decides and applies itself (spin prize, calendar, class): applied here
 // only when there is no server keeping the player; otherwise its copy brings it.
 export function local(type, args) {
-  if (authority) return true
+  if (authority) {
+    analytics.action(type, args, true, null) // the server applies it; the amount comes from the data
+    return true
+  }
+  const before = { coins: state.coins, wins: state.wins }
   const ok = R.apply(state, type, args, context()) !== false
-  if (ok) changed(type)
+  if (ok) {
+    changed(type)
+    analytics.action(type, args, true, walletChange(before))
+  }
   return ok
 }
 
@@ -142,7 +155,9 @@ export const setClass = (id) => local('setClass', { id })
 // The free reward chest: { coins } or false. The server rolls it when it keeps the player.
 export async function openChest() {
   if (!authority) return run('chest')
-  return (await authority('chest', {})) || false
+  const r = (await authority('chest', {})) || false
+  if (r) analytics.action('chest', {}, r, { coins: r.coins || 0, wins: 0 })
+  return r
 }
 
 // --- The pool job ---------------------------------------------------------------------

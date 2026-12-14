@@ -40,6 +40,9 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
     return { id, b, img: b.querySelector('.o-img'), price: b.querySelector('.o-price b'), timer: b.querySelector('.o-timer') }
   })
   root.appendChild(offers)
+  const OFFER_ROTATE = 6 // seconds each offer stays up
+  let offerIdx = 0
+  let offerClock = 0
 
   // --- Currency ---
   const cur = el('div', 'hud-currency')
@@ -152,6 +155,26 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
       o.b.classList.toggle('owned', owned)
       o.price.textContent = owned ? 'OWNED' : fmt(offerItem(o.id).cost.coins)
     }
+    showOffer(offerIdx)
+  }
+  // One offer at a time (rotating), so the deals don't crowd the screen. Owned ones are skipped.
+  function showOffer(i) {
+    const n = offerEls.length
+    let pick = -1
+    for (let k = 0; k < n; k++) {
+      const j = (i + k) % n
+      if (!owns(offerEls[j].id)) {
+        pick = j
+        break
+      }
+    }
+    offers.hidden = pick < 0
+    if (pick < 0) return
+    if (pick !== offerIdx || !offerEls[pick].b.classList.contains('on')) {
+      for (const o of offerEls) o.b.classList.remove('on')
+      offerEls[pick].b.classList.add('on')
+    }
+    offerIdx = pick
   }
   onChange(refresh)
   refresh()
@@ -183,6 +206,9 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
     const touch = document.body.classList.contains('touch-ui')
     const narrow = W < 640
     const portrait = H > W
+    // Phone portrait: icon-sized side menus and badges so the middle of the screen stays clear.
+    const compact = portrait && W < 600
+    root.classList.toggle('compact', compact)
     // Currency (top right).
     const curScale = clamp(Math.min(H / 700, W / 560), 0.55, 1)
     root.style.setProperty('--cur-scale', curScale.toFixed(3))
@@ -196,7 +222,13 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
     let cx = (toolbarRight + (W - curW)) / 2
     let scale = Math.min(1, (W - toolbarRight - curW - 12) / ow, (H * 0.26) / oh)
     let top = 8
-    if (scale < 0.62 && portrait) {
+    if (compact) {
+      // Phone portrait: the single offer tucks under the currency on the right (clear of chat),
+      // and the right menu column moves down below it (see rt below).
+      scale = clamp(Math.min((W * 0.3) / ow, (H * 0.13) / oh), 0.5, 0.85)
+      top = curBottom + 4
+      cx = W - 8 - (ow * scale) / 2
+    } else if (scale < 0.62 && portrait) {
       // ...or, on a tall narrow screen, a full-width row under the toolbar, chat and currency.
       top = Math.max(bottomOf(0, W), curBottom) + 6
       scale = Math.min(1, (W - 16) / ow, (H * 0.2) / oh)
@@ -209,7 +241,7 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
     const offersBottom = top + oh * scale
     const offersL = cx - (ow * scale) / 2
     const offersR = cx + (ow * scale) / 2
-    const colMax = W * (narrow ? 0.27 : 0.2) // widest a side column may get
+    const colMax = W * (compact ? 0.22 : narrow ? 0.27 : 0.2) // widest a side column may get
     // Bottom-left badges.
     const blScale = clamp(Math.min(H / 700, W / 480), 0.6, 1)
     root.style.setProperty('--bl-scale', blScale.toFixed(3))
@@ -269,6 +301,11 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
       const left = OFFER_CYCLE - (Math.floor(t) % OFFER_CYCLE)
       const txt = `LIMITED ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
       if (offerEls[0].timer.textContent !== txt) for (const o of offerEls) o.timer.textContent = txt
+      offerClock += dt
+      if (offerClock >= OFFER_ROTATE) {
+        offerClock = 0
+        showOffer(offerIdx + 1)
+      }
     },
     bumpCoins() {
       coinPill.classList.remove('bump')

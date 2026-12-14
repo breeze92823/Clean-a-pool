@@ -10,6 +10,7 @@
 // get a step-by-step tutorial (arrows, highlights, prompts) on their first job.
 // Everything is built once, lives far from the plaza (OFFSET) and is reused.
 import * as bloxity from '../bloxity.js'
+import * as analytics from '../analytics.js'
 import { CanvasTexture, CircleGeometry, Color, Euler, Group, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three'
 import { bake } from '../bake.js'
 import { isLocked } from '../input.js'
@@ -576,6 +577,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
   function start(j, done) {
     job = j
     S.jobStart(j.location?.id || null, j.kind, j.contract || 'normal')
+    if (!S.state.tutorialDone) analytics.ftue('JobStarted')
     finish = done
     if (!built) build()
     const li = Math.max(0, LOCATIONS.findIndex((l) => l.id === j.location?.id))
@@ -666,6 +668,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       hud.show(false)
       intro.play(() => {
         S.flag('introSeen')
+        analytics.ftue('IntroDone')
         pool.WU.uClean.value = 0
         trash.setVisible(true)
         hud.show(true)
@@ -674,6 +677,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       setTimeout(() => ui.fade(false), 300) // the plaza's "heading to..." fade, under the cutscene
       return true
     }
+    if (!S.state.tutorialDone) analytics.ftue('IntroDone') // seen on an earlier, unfinished try
     begin()
     return true
   }
@@ -913,7 +917,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     const got = earn('items', { n }, BIN.x, 2.4, BIN.z)
     ui.fly(window.innerWidth / 2, window.innerHeight * 0.55, Math.min(14, 4 + Math.floor(n / 3)), 'coin')
     ui.toast(`Emptied ${n} items: +${fmt(got)} Coins`, '#ffe56b')
-    if (G.tut === 3) G.tut = 4
+    if (G.tut === 3) setTut(4)
   }
 
   // remote = a co-op partner opened it (don't echo it back).
@@ -1045,7 +1049,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
             sfx.pickup(G.combo)
             splash(it.x, it.y, it.z, 0.8)
             fx.glow.spawn({ x: it.x, y: it.y + 0.3, z: it.z, vy: 1.5, life: 0.6, size: 0.6, color: trash.colorOf(it) })
-            if (G.tut === 2 && G.collected >= 3) G.tut = 3
+            if (G.tut === 2 && G.collected >= 3) setTut(3)
           }
         }
       }
@@ -1694,17 +1698,24 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
   }
   const touch = () => document.body.classList.contains('touch-ui')
 
+  // The tutorial's steps (the first job only), each one a step of the FTUE funnel.
+  const TUT_STEPS = [null, 'AtPool', 'NetEquipped', 'TrashScooped', 'BinEmptied', 'TrashCleared']
+  function setTut(n) {
+    G.tut = n
+    if (TUT_STEPS[n]) analytics.ftue(TUT_STEPS[n])
+  }
+
   function objective(p) {
     // -> { text, goal: {x, z, y?, icon} | null, pulse }
     const full = G.netItems >= capacity()
     const tool = toolId()
     if (G.phase === 'trash') {
       if (G.tut === 0) {
-        if (pool.inside(p.x, p.z, 4.5)) G.tut = 1
+        if (pool.inside(p.x, p.z, 4.5)) setTut(1)
         else return { text: 'Follow the arrows to the pool.', goal: { x: 0, z: POOL.z0 - 2.6, icon: 'drop' } }
       }
       if (G.tut === 1) {
-        if (tool === 'net') G.tut = 2
+        if (tool === 'net') setTut(2)
         else return { text: touch() ? 'Tap the Net to equip it.' : 'Press 1 to equip your Net.', pulse: 'net' }
       }
       if (full) return { text: `Your net is full. Follow the arrows to the trash bin. ${touch() ? 'Hold EMPTY' : 'Hold E'} to empty your net.`, goal: { x: BIN.x, z: BIN.z + 1.4, y: 1.7, icon: 'bin' } }
@@ -1722,7 +1733,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       } else return { text: G.tut === 4 ? 'Great! Keep scooping until every piece of trash is gone.' : 'Scoop up all the floating trash!', goal: null, pulse: tool ? null : 'net' }
     }
     if (G.phase === 'drain') {
-      if (G.tut >= 0 && G.tut < 5) G.tut = 5
+      if (G.tut >= 0 && G.tut < 5) setTut(5)
       const nearValve = Math.hypot(p.x - (SHED.x + 0.95), p.z - SHED.z) < 2.6
       if (nearValve) return { text: `${touch() ? 'Tap DRAIN POOL' : 'Press E'} to open the drain valve.`, mark: { x: SHED.x + 0.95, y: 1.9, z: SHED.z, icon: 'drop' } }
       return { text: 'Open the water valve beside the pool to drain it.', goal: { x: SHED.x + 0.4, z: SHED.z, y: 1.4, icon: 'drop' } }
@@ -1762,6 +1773,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
 
   function startRefill() {
     G.phase = 'refill'
+    if (G.tut >= 0) analytics.ftue('Scrubbed')
     G.refillT = 0
     G.cineT = 0
     pool.highlight(null)
@@ -1821,6 +1833,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     // Weekly city leaderboard (not the tutorial). A server keeping the player records it itself.
     const reported = G.tut < 0 && job.location?.id ? (S.serverRun() ? true : reportJob(job.location.id, G.time, stars)) : false
     const firstTime = G.tut >= 0
+    if (firstTime) analytics.ftue('JobComplete')
     sfx.levelUp()
     ui.fly(window.innerWidth / 2, window.innerHeight * 0.5, 18, 'coin')
     const mm = String(Math.floor(G.time / 60)).padStart(2, '0')
@@ -2024,6 +2037,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       }
       if (G.water <= 0) {
         G.phase = 'scrub'
+        if (G.tut >= 0) analytics.ftue('Drained')
         G.water = 0
         soundLoop('drain', false)
         setBarrier(false)
