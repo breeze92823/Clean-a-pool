@@ -744,26 +744,44 @@ totalEmissiveRadiance += vec3(0.85, 1.0, 0.95) * band * 0.8;`,
     hit.point.copy(tmp)
     hit.normal.set(nx, ny, nz)
   }
+  // Ray vs an axis-aligned box (slab method): records the entry face if it is the nearest hit.
+  const bMin = [0, 0, 0]
+  const bMax = [0, 0, 0]
+  function stepBox(o, d, ax0, ax1, ay0, ay1, az0, az1) {
+    bMin[0] = ax0, bMin[1] = ay0, bMin[2] = az0
+    bMax[0] = ax1, bMax[1] = ay1, bMax[2] = az1
+    let tNear = -Infinity
+    let tFar = Infinity
+    let axis = -1
+    let sign = 1
+    for (let a = 0; a < 3; a++) {
+      const oa = a === 0 ? o.x : a === 1 ? o.y : o.z
+      const da = a === 0 ? d.x : a === 1 ? d.y : d.z
+      if (Math.abs(da) < 1e-8) {
+        if (oa < bMin[a] || oa > bMax[a]) return
+        continue
+      }
+      let t1 = (bMin[a] - oa) / da
+      let t2 = (bMax[a] - oa) / da
+      if (t1 > t2) [t1, t2] = [t2, t1]
+      if (t1 > tNear) (tNear = t1), (axis = a), (sign = da > 0 ? -1 : 1)
+      if (t2 < tFar) tFar = t2
+      if (tNear > tFar) return
+    }
+    if (axis < 0 || tNear <= 0.01 || tNear >= hit.dist) return
+    hit.dist = tNear
+    hit.point.copy(d).multiplyScalar(tNear).add(o)
+    hit.normal.set(axis === 0 ? sign : 0, axis === 1 ? sign : 0, axis === 2 ? sign : 0)
+  }
   function raycast(o, d, maxDist) {
     hit.dist = maxDist
     hit.cell = null
     if (Math.abs(d.y) > 1e-5) {
       test(o, d, (floorY - o.y) / d.y, 'y', 0, 1, 0)
-      // Step tops (only where that step exists).
-      for (let i = 0; i < STEPS.n; i++) {
-        const top = floorY + (i + 1) * rise
-        const len = (STEPS.n - i) * STEPS.run
-        const tt = (top - o.y) / d.y
-        if (tt > 0.01 && tt < hit.dist) {
-          tmp.copy(d).multiplyScalar(tt).add(o)
-          if (tmp.x >= x0 && tmp.x <= x0 + len && tmp.z >= STEPS.z0 && tmp.z <= STEPS.z1) {
-            hit.dist = tt
-            hit.point.copy(tmp)
-            hit.normal.set(0, 1, 0)
-          }
-        }
-      }
     }
+    // Steps: each one a solid slab (top, riser and side face). Its faces show the grime of
+    // the floor / west wall / north wall they hide, so a hit maps to that region.
+    for (let i = 0; i < STEPS.n; i++) stepBox(o, d, x0, x0 + (STEPS.n - i) * STEPS.run, floorY + i * rise, floorY + (i + 1) * rise, STEPS.z0, STEPS.z1)
     if (Math.abs(d.z) > 1e-5) {
       test(o, d, (z0 - o.z) / d.z, 'z', 0, 0, 1)
       test(o, d, (z1 - o.z) / d.z, 'z', 0, 0, -1)
