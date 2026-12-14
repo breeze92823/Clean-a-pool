@@ -325,12 +325,56 @@ export function action(type, args, result, delta) {
 // One design event per step, numbered so the steps sort in order in GameAnalytics
 // ("FTUE:01_Loaded" ... "FTUE:12_JobComplete"); a funnel in the dashboard is made from them.
 // Callers only send steps while the player has not finished their first job; each is sent once
-// per page load.
+// per page load. Each step's value is the seconds since the previous one (the first: since the
+// page opened), so slow steps show where new players get stuck.
 export const FTUE_STEPS = ['Loaded', 'PadEntered', 'JobStarted', 'IntroDone', 'AtPool', 'NetEquipped', 'TrashScooped', 'BinEmptied', 'TrashCleared', 'Drained', 'Scrubbed', 'JobComplete']
 const ftueSent = new Set()
+let ftueAt = 0 // performance.now() of the last step (0 = page start)
+let ftueLast = '' // the last step's id part, e.g. '05_AtPool'
 export function ftue(step) {
   const i = FTUE_STEPS.indexOf(step)
   if (i < 0 || ftueSent.has(step)) return
   ftueSent.add(step)
-  design(`FTUE:${String(i + 1).padStart(2, '0')}_${step}`)
+  const now = performance.now()
+  const seconds = Math.round((now - ftueAt) / 100) / 10
+  ftueAt = now
+  ftueLast = `${String(i + 1).padStart(2, '0')}_${step}`
+  design(`FTUE:${ftueLast}`, seconds)
+}
+
+// --- The Esc menu (Boxity's pause menu) ---------------------------------------------------------
+// Boxity never says when its menu closes, or when a player leaves from it. So: "Menu:Open:<where>"
+// when it opens, and "Menu:Resume:<where>" (value: seconds it was open) at the player's next
+// click, tap or key in the game. A funnel Open -> Resume per place shows who left from the menu.
+let placeOf = () => 'Lobby' // set by main.js: where the player is now
+let menu = null // { where, at } while open
+// fn() -> 'Lobby' | 'Intro' | 'Job:<phase>' | 'FTUE' (a new player's first job, named here by the
+// tutorial step they reached).
+export function setPlace(fn) {
+  placeOf = fn
+}
+function place() {
+  let where = 'Lobby'
+  try {
+    where = placeOf() || 'Lobby'
+  } catch {
+    // Keep the default.
+  }
+  return where === 'FTUE' ? `FTUE:${ftueLast || '00_Start'}` : where
+}
+function resumed(e) {
+  if (!menu || (e.type === 'keydown' && e.code === 'Escape')) return
+  if (performance.now() - menu.at < 400) return // the click or key that opened it
+  const { where, at } = menu
+  menu = null
+  removeEventListener('pointerdown', resumed, true)
+  removeEventListener('keydown', resumed, true)
+  design(`Menu:Resume:${where}`, Math.round((performance.now() - at) / 100) / 10)
+}
+export function menuOpened() {
+  if (menu) return
+  menu = { where: place(), at: performance.now() }
+  design(`Menu:Open:${menu.where}`)
+  addEventListener('pointerdown', resumed, true)
+  addEventListener('keydown', resumed, true)
 }

@@ -65,7 +65,10 @@ renderer.shadowMap.enabled = preset.shadows
 renderer.shadowMap.type = PCFSoftShadowMap
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, preset.dpr))
 document.body.appendChild(renderer.domElement)
-installInput(() => bloxity.showMenu(), renderer.domElement) // Esc opens the portal menu
+installInput(() => {
+  analytics.menuOpened()
+  bloxity.showMenu()
+}, renderer.domElement) // Esc opens the portal menu
 
 const scene = new Scene()
 const camera = new PerspectiveCamera(CAMERA.fov, 1, CAMERA.near, CAMERA.far)
@@ -97,6 +100,13 @@ lobby.setBloom(preset.bloom)
 // The pool level lives far from the plaza; the plaza's objects hide while it runs.
 const lobbyObjects = scene.children.filter((o) => !beforeLobby.has(o))
 const level = createLevel({ scene, camera, renderer, preset, lobby, lobbyObjects, lighting })
+// Where the player is when they open the Esc menu (analytics Menu:Open / Menu:Resume).
+// A new player's first job is 'FTUE': analytics names it by the tutorial step they reached.
+analytics.setPlace(() => {
+  if (!level.cutscene?.playing && !level.active) return 'Lobby'
+  if (!saveState.tutorialDone) return 'FTUE'
+  return level.cutscene?.playing ? 'Intro' : `Job:${level.phase || 'start'}`
+})
 lobby.onLaunch = (job, done) => level.start(job, done)
 resize()
 createPlayerBody()

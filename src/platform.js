@@ -3,6 +3,7 @@
 // is a no-op without the SDK.
 import * as THREE from 'three'
 import * as bloxity from './bloxity.js'
+import * as analytics from './analytics.js'
 import { openPositions, skipFor, windowParts, WINDOW_SLOTS } from './adroom.js'
 import { createEmotePlayer } from './avatar/emotes.js'
 import { setPaused } from './lobby/audio.js'
@@ -84,7 +85,10 @@ export function createPlatform({ player, playerGroup, lobby }) {
       void emote.play(data)
       send('emote', { id: data })
     } else if (event === 'stop_emote') stopEmote()
-    else if (event === 'pointer_lock_changed' && data === false) document.exitPointerLock?.()
+    else if (event === 'pointer_lock_changed' && data === false) {
+      document.exitPointerLock?.()
+      analytics.menuOpened() // Boxity's menu opened over the game (e.g. from its toolbar)
+    }
   })
 
   // Chat bubbles over heads (Boxity draws the chat itself).

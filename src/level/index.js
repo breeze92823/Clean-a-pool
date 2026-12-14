@@ -2306,6 +2306,10 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       return active
     },
     debug: () => ({ G, pool, trash, treasures, leaves, robo, patches }),
+    // The job's current phase (trash, drain, draining, scrub, refill, done), for analytics.
+    get phase() {
+      return active ? G.phase : ''
+    },
     cutscene: intro,
     // "tool|gesture|pitch|carry", sent with our pose so the others can act it out.
     get action() {
