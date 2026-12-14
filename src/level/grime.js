@@ -19,6 +19,7 @@ export const SURFACES = ['floor', 'north', 'south', 'west', 'east']
 const CLEAN_AT = 0.1 // a section counts as clean under 10 % of its starting grime (the rest is wiped with a sparkle)
 const CALC_RATE = 0.4 // calcium ring vs algae
 const STAIN_RATE = 0.12 // unbroken stain vs algae (it erodes a little, then breaks)
+const CRUST_RATE = 0.12 // calcium crust (tier 6+ pools): tough tools (scraper, power scrubber) crack it
 
 // Small deterministic value noise (CPU side of the patchy look).
 function makeNoise(seed) {
@@ -82,6 +83,7 @@ export function createGrime({ density = 16, cells, cellIndex, upload = 1 / 60 })
   const algae = new Float32Array(N)
   const tough = new Float32Array(N)
   const stainOf = new Int16Array(N).fill(-1)
+  const crustOf = new Uint8Array(N) // 1 = calcium crust texel
   const cellOf = new Int16Array(N).fill(-1)
   const tex = new DataTexture(bytes, AW, AH, RGBAFormat)
   tex.magFilter = LinearFilter
@@ -157,8 +159,13 @@ export function createGrime({ density = 16, cells, cellIndex, upload = 1 / 60 })
   }
 
   // --- New job: paint fresh grime ---
-  // opts: { grime (1..1.45), stains (count), seed }
-  function reset({ grime = 1, stains: nStains = 8, seed = 1 }) {
+  // opts: { grime (1..1.45), stains (count), seed, hard (toughness: every scrub removes 1/hard as
+  // much, so a pool's Recommended Power cleans at the base speed) }
+  // crust (0..1): patches of calcium crust over the floor, removed only slowly but by tough tools.
+  let hardInv = 1
+  function reset({ grime = 1, stains: nStains = 8, seed = 1, hard = 1, crust = 0 }) {
+    hardInv = 1 / Math.max(0.1, hard)
+    crustOf.fill(0)
     const noise = makeNoise(seed)
     const noise2 = makeNoise(seed * 7 + 3)
     bytes.fill(0)
@@ -188,6 +195,20 @@ export function createGrime({ density = 16, cells, cellIndex, upload = 1 / 60 })
             const e = Math.min(v - calcV0, calcV1 - v) / 0.1
             tough[i] = Math.min(1, e) * (0.55 + 0.45 * noise2(u * 2.5, v * 6))
           }
+        }
+    }
+    // Calcium crust: thick white patches on the floor (tough grime with its own slow rate).
+    if (crust > 0) {
+      const r = R.floor
+      const cut = 1 - 0.42 * Math.min(1, crust)
+      for (let ty = 0; ty < r.h; ty++)
+        for (let tx = 0; tx < r.w; tx++) {
+          const i = (r.oy + ty) * AW + r.ox + tx
+          if (cellOf[i] < 0) continue
+          const n3 = noise2((tx + 0.5) / density * 0.55 + 71, (ty + 0.5) / density * 0.55 + 29)
+          if (n3 <= cut) continue
+          tough[i] = Math.max(tough[i], Math.min(1, (n3 - cut) * 5 + 0.35))
+          crustOf[i] = 1
         }
     }
     // Mould stains: area-weighted surface pick, soft blobs with ragged edges.
@@ -251,12 +272,14 @@ export function createGrime({ density = 16, cells, cellIndex, upload = 1 / 60 })
   // texel removed at the brush centre this call. Returns a shared result object.
   // power multiplies the G channel (tough grime), algae the R channel (default 1 each).
   function stamp(p, n, radius, amount, { power = 1, algae: am = 1 } = {}) {
+    amount *= hardInv
     locate(p, n, loc)
     const r = R[loc.k]
     res.removed = 0
     res.cleared.length = 0
     res.broke.length = 0
     res.tough = false
+    res.crust = false
     res.wall = loc.k !== 'floor'
     res.k = loc.k
     res.u = loc.u
@@ -303,10 +326,11 @@ export function createGrime({ density = 16, cells, cellIndex, upload = 1 / 60 })
             res.tough = true
             if (!hitStains.includes(st)) hitStains.push(st)
           } else {
-            const t = Math.min(g, take * CALC_RATE * power)
+            const t = Math.min(g, take * (crustOf[i] ? CRUST_RATE : CALC_RATE) * power)
             tough[i] = g - t
             got += t
             if (s < 0) res.tough = true
+            if (crustOf[i]) res.crust = true
           }
         }
         if (got > 0) {
@@ -350,6 +374,38 @@ export function createGrime({ density = 16, cells, cellIndex, upload = 1 / 60 })
     return res
   }
   const touchedStains = []
+
+  // Hazards (hazards.js): fresh algae over unfinished sections (mud, rain). Returns grime added.
+  function dirty(p, n, radius, amount) {
+    locate(p, n, loc)
+    const r = R[loc.k]
+    const tr = Math.ceil(radius * density)
+    const cx = loc.u * density
+    const cy = loc.v * density
+    const inv = 1 / (radius * density)
+    let added = 0
+    for (let ty = Math.max(0, Math.floor(cy - tr)); ty <= Math.min(r.h - 1, Math.ceil(cy + tr)); ty++)
+      for (let tx = Math.max(0, Math.floor(cx - tr)); tx <= Math.min(r.w - 1, Math.ceil(cx + tr)); tx++) {
+        const dx = (tx + 0.5 - cx) * inv
+        const dy = (ty + 0.5 - cy) * inv
+        const d2 = dx * dx + dy * dy
+        if (d2 >= 1) continue
+        const i = (r.oy + ty) * AW + r.ox + tx
+        const ci = cellOf[i]
+        if (ci < 0 || cells[ci].clean) continue
+        const a = Math.min(1 - algae[i], amount * (1 - d2))
+        if (a <= 0) continue
+        algae[i] += a
+        sum[ci] += a
+        added += a
+        writeTexel(i)
+        active.add(ci)
+      }
+    if (added) changed = true
+    return added
+  }
+  // Toughness can change mid-job (rain, oil left behind).
+  const setHard = (h) => (hardInv = 1 / Math.max(0.1, h))
 
   function finishCell(ci) {
     const c = cells[ci]
@@ -461,6 +517,8 @@ export function createGrime({ density = 16, cells, cellIndex, upload = 1 / 60 })
     toLocal,
     reset,
     stamp,
+    dirty,
+    setHard,
     locate,
     valueAt,
     cellLeft,

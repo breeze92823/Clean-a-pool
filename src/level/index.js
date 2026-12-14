@@ -10,7 +10,7 @@
 // get a step-by-step tutorial (arrows, highlights, prompts) on their first job.
 // Everything is built once, lives far from the plaza (OFFSET) and is reused.
 import * as bloxity from '../bloxity.js'
-import { CanvasTexture, CircleGeometry, Euler, Group, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three'
+import { CanvasTexture, CircleGeometry, Color, Euler, Group, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three'
 import { bake } from '../bake.js'
 import { isLocked } from '../input.js'
 import { lockMode, setMode } from '../modes.js'
@@ -22,10 +22,12 @@ import { label } from '../propkit.js'
 import { ambience, hum, loop as soundLoop, scrubSound, toolScrub, setPoolIntensity, setSpace, setTrack, sfx } from '../lobby/audio.js'
 import { itemModel, thumbnail } from '../lobby/items.js'
 import { rng } from '../lobby/kit.js'
-import { LOCATIONS, TOOLS } from '../lobby/data.js'
+import { contractById, CONTRACTS, COSMETICS, LOCATIONS, TOOLS } from '../lobby/data.js'
 import { createSnow, Particles, Shockwaves, TEX } from '../lobby/fx.js'
 import { fmt } from '../lobby/hud.js'
 import * as S from '../lobby/state.js'
+import { plazaMoods } from '../lobby/district.js'
+import { createHazards } from './hazards.js'
 import {
   BIN, BRUSH, BUCKET, FOAM, ROBOT, SCRUBBERS, BUCKET_RINSES, DRAIN_TIME, ITEM_COINS, MURAL_COINS, NET_BASE, NET_PER_LEVEL, OFFSET, PAR_TIME, POOL, REACH, REFILL_TIME, RENTALS,
   SCRUB_TEXEL, SECTION_COINS, SHED, setPoolShape, SPAWN, SPONGE_CAPACITY, SPONGE_SOAK, STAIN_COINS, STEPS, STREAK, STREAK_GAP, TAP, TREASURES, VARIANTS, variantFor,
@@ -33,7 +35,7 @@ import {
 import { buildTap, createLeaves, createTreasures, treasureModel } from './extras.js'
 import { createGuide } from './guide.js'
 import { createLevelHud } from './hud.js'
-import { buildGround, buildSnow, buildShed, buildTruck, FENCE_SEGS, gadgetModel, makeBin, makeBucket, pedestal, SHED_SNOW } from './models.js'
+import { buildGround, buildSnow, buildShed, buildTruck, TRUCK_PAINT, FENCE_SEGS, gadgetModel, makeBin, makeBucket, pedestal, SHED_SNOW } from './models.js'
 import { buildScenery, sceneFor, setGround } from './scenery.js'
 import { createPool, MURALS, muralIndex, muralThumb } from './pool.js'
 import { createTrash } from './trash.js'
@@ -97,6 +99,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
   const solidsKeep = []
   let snow = null
   let fx = null
+  let hazards = null
 
   function build() {
     built = true
@@ -483,12 +486,49 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
   // Lobby bonuses (fractions): upgrades and the chosen class.
   const bonus = (id) => (typeof S.upgradeBonus === 'function' ? S.upgradeBonus(id) || 0 : 0)
   const clsBonus = () => (typeof S.cls === 'function' ? S.cls()?.bonus || {} : {})
-  const toolPower = () => {
-    const t = TOOLS.find((x) => x.id === S.state.tool)
-    return (t?.power || 1) * (1 + bonus('power')) * (1 + (clsBonus().area || 0))
-  }
+  // The strongest equipped tool (rules.js gearPower) with the bonuses. A pool's grime is `G.hard`
+  // as tough (grime.js), so at its Recommended Power every tool cleans at the base speed.
+  const toolPower = () => (typeof S.gearPower === 'function' ? S.gearPower() * S.franchisePower() : 1) * (1 + bonus('power')) * (1 + (clsBonus().area || 0))
   const capacity = () => Math.round((NET_BASE + Math.round(bonus('collect') / 0.12) * NET_PER_LEVEL) * (1 + (clsBonus().capacity || 0))) + (G.rented.bag ? 20 : 0)
 
+  // --- Cosmetics (lobby/data.js COSMETICS, state.look): tool skin, suds trail, truck paint, cheer ---
+  const lookOf = (kind) => COSMETICS.find((c) => c.id === S.state.look?.[kind]) || null
+  const skinColor = new Color()
+  function applyLook() {
+    TRUCK_PAINT.color.set(lookOf('truck')?.color || '#f2f5f9')
+    // Tool skin: each viewmodel material is tinted towards the skin colour (originals kept).
+    const skin = lookOf('skin')
+    if (skin) skinColor.set(skin.color)
+    vm.root.traverse((o) => {
+      // Own copies (once), so a tint never leaks into materials shared with the yard.
+      if (!o.isMesh || vm.noSkin.has(o.material) || Array.isArray(o.material) || o.material.userData.own) return
+      o.material = o.material.clone()
+      o.material.userData = { own: true }
+    })
+    vm.root.traverse((o) => {
+      if (!o.isMesh || vm.noSkin.has(o.material) || Array.isArray(o.material)) return
+      const m = o.material
+      if (!m.color) return
+      m.userData.skinBase ||= { color: m.color.clone(), emissive: m.emissive?.clone(), ei: m.emissiveIntensity }
+      const b = m.userData.skinBase
+      m.color.copy(b.color)
+      if (m.emissive) m.emissive.copy(b.emissive)
+      m.emissiveIntensity = b.ei
+      if (!skin) return
+      m.color.lerp(skinColor, 0.6)
+      if (skin.glow && m.emissive) {
+        m.emissive.copy(skinColor)
+        m.emissiveIntensity = 0.35
+      }
+    })
+  }
+  // Suds colour for scrub foam (the trail cosmetic, else white / pale blue).
+  const sudsColor = () => {
+    const tr = lookOf('trail')
+    if (tr) return tr.colors[Math.floor(Math.random() * tr.colors.length)]
+    return Math.random() < 0.7 ? '#ffffff' : '#e3f7ff'
+  }
+  const powText = (p) => (p >= 10 ? Math.round(p).toString() : p.toFixed(1))
   const SLOT_LABEL = { poleBrush: 'POLE', scraper: 'SCRAPER', powerScrubber: 'POWER', foamCannon: 'FOAM' }
   function buildSlots() {
     const brush = !!S.state.tools.brush
@@ -498,7 +538,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     ]
     const owned = S.state.tools || {}
     if (owned.magnet && S.state.tool === 'magnet') G.slots.push({ id: 'magnet', key: '3', label: 'MAGNET', icon: 'magnet' })
-    else if (G.rented.gun || owned.minigun || owned.golden || owned.watergun) G.slots.push({ id: 'gun', key: '3', label: 'BLASTER', icon: 'gun' })
+    else if (G.rented.gun || owned.steamLance || owned.minigun || owned.golden || owned.watergun) G.slots.push({ id: 'gun', key: '3', label: 'BLASTER', icon: 'gun' })
     else if (owned.magnet) G.slots.push({ id: 'magnet', key: '3', label: 'MAGNET', icon: 'magnet' })
     // Scrubber slot (equipped tool of the 'scrubber' group) + the robot cleaner's remote.
     const gear = S.state.gear || {}
@@ -532,7 +572,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
   // --- Start / end ---------------------------------------------------------------------------------------
   function start(j, done) {
     job = j
-    S.jobStart(j.location?.id || null, j.kind)
+    S.jobStart(j.location?.id || null, j.kind, j.contract || 'normal')
     finish = done
     if (!built) build()
     const li = Math.max(0, LOCATIONS.findIndex((l) => l.id === j.location?.id))
@@ -544,7 +584,12 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     coop.start(j)
     const rand = rng(seed)
     for (const c of pool.cells) c.dirt = c.dirt0 = Math.min(1, 0.75 + rand() * 0.25)
-    pool.reset({ grime: variant.grime, stains: variant.stains, seed, mural: muralIndex(variant.mural) })
+    // How tough this job's grime is: the pool tier's Recommended Power.
+    // Contract (difficulty): tougher grime, a deadline on timed ones.
+    const contract = contractById(j.contract)
+    const hard = (typeof S.poolHard === 'function' ? S.poolHard(LOCATIONS.find((l) => l.id === j.location?.id)) : 1) * contract.hard
+    const limit = contract.timer ? Math.round(variant.par * contract.timer) : 0
+    pool.reset({ grime: variant.grime, stains: variant.stains, seed, mural: muralIndex(variant.mural), hard, crust: j.kind === 'tutorial' ? 0 : variant.crust || 0 })
     pool.WU.uMurky.value.set(variant.water)
     pool.U.uAlgae.value.set(variant.water).multiplyScalar(0.75)
     treasures.reset(variant.treasures, rand)
@@ -563,8 +608,25 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       phase: 'trash', tut: S.state.tutorialDone ? -1 : 0, netItems: 0, collected: 0, sponge: 0, water: 1, time: 0, clock: false, earned: 0, coinAcc: 0,
       carrying: false, rinsed: 0, rented: {}, slot: -1, sectionsDone: 0, fullWarned: false, refillT: 0, drainT: 0, scanT: 0, scanShow: 0, hiCell: null,
       streakT: 0, streakGap: 9, tier: 0, maxTier: 0, clearIdx: 0, foam: 0, contact: false, tough: false, lastOk: false, aimSpeed: 0, bucketDirt: 0, wring: 0,
-      punch: 0, stainsBroken: 0, found: [], muralDone: false, toughTip: false, hiT: 0, cineT: -1, li, stars: 0, variant,
+      punch: 0, stainsBroken: 0, found: [], muralDone: false, toughTip: false, hiT: 0, cineT: -1, li, stars: 0, variant, hard, contract, limit, lateWarned: false, crustTip: false,
     })
+    // Special dirt + hazards for this pool tier / contract.
+    hazards ||= createHazards({
+      root,
+      pool,
+      trash: () => trash,
+      leaves,
+      fx,
+      sfx,
+      ui,
+      P,
+      coopOn: () => coop.on,
+      earn: (what, x, y, z, color) => earn(what, {}, x, y, z, color),
+      setHardMul: (k) => pool.grime.setHard(G.hard * k),
+      rainSound: (on) => soundLoop('rain', on, { freq: 3200, q: 0.4, vol: 0.09, type: 'highpass' }),
+    })
+    hazards.reset({ variant, tier: typeof S.poolTier === 'function' ? S.poolTier(LOCATIONS.find((l) => l.id === j.location?.id)) : 0, contract, tutorial: j.kind === 'tutorial' })
+    applyLook()
     setBucketWater()
     clearPatches()
     robotOff()
@@ -622,6 +684,8 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       ui.fade(false)
       sfx.engine()
       ui.toast(`${job.location?.name || 'Backyard Pool'}: let's get cleaning!`, '#7dd8ff')
+      // Soft gate: weaker tools still clean, just slower.
+      if (toolPower() < G.hard * 0.95) setTimeout(() => ui.toast(`Tough grime! Recommended Power ${powText(G.hard)}, yours is ${powText(toolPower())}. Stronger tools clean faster.`, '#ffb36b'), 2600)
     }, 900)
   }
 
@@ -656,6 +720,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     if (!active) return
     active = false
     coop.stop()
+    hazards?.stop()
     G.cineT = -1
     useMouse = useTouch = holdE = holdF = false
     scrubSound(false)
@@ -673,7 +738,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     snow.points.visible = false
     vm.root.visible = false
     hud.show(false)
-    lighting.setMoods(TIME_OF_DAY) // back to the plaza's sky
+    lighting.setMoods(plazaMoods(S.state.franchise || 0)) // back to the plaza's (district's) sky
     for (const o of lobbyObjects) o.visible = true
     lockMode(null)
     setMode('character')
@@ -940,6 +1005,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
   }
 
   const headLocal = new Vector3()
+  const hzAim = { ok: false, v: new Vector3() }
   function useNet(dt, t, using) {
     const target = aimWater(REACH.net)
     const target3 = target ? v1.copy(target) : null
@@ -951,8 +1017,8 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       trash.push(target3.x, target3.z, 2, dt * 0.6)
       if (G.pickT <= 0) {
         G.pickT = 0.11 / Math.min(2.5, toolPower())
-        const r = 1.2 + toolPower() * 0.15
-        const it = trash.nearest(target3.x, target3.z, r)
+        const r = 1.2 + Math.min(2.5, toolPower()) * 0.15 // reach is capped: power is for grime
+        const it = trash.nearest(target3.x, target3.z, r, hazards?.covers)
         if (it) {
           if (G.netItems + it.size > cap) {
             if (!G.fullWarned) {
@@ -994,6 +1060,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     let removed = 0
     let dirt = 0
     let tough = false
+    let crust = false
     let wall = false
     for (let i = 0; i < n; i++) {
       if (n === 1) vq.copy(p)
@@ -1002,6 +1069,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       removed += r.removed
       dirt = Math.max(dirt, r.dirt)
       tough = tough || r.tough
+      crust = crust || r.crust
       wall = r.wall
       for (const st of r.broke) stainBroke(st)
       for (const c of r.cleared) sectionCleared(c, vq)
@@ -1031,7 +1099,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     if (removed > 0) {
       if (Math.random() < dt * 26 * P) {
         const s = 0.05 + Math.random() * 0.1
-        fx.foam.spawn({ x: p.x + hit.normal.x * off + (Math.random() - 0.5) * o.radius * 1.6, y: p.y + hit.normal.y * off + (wall ? (Math.random() - 0.5) * o.radius * 1.4 : 0.02), z: p.z + hit.normal.z * off + (Math.random() - 0.5) * o.radius * 1.6, vy: wall ? -0.06 : 0.02, life: 1.6 + Math.random() * 2, size: s, color: Math.random() < 0.7 ? '#ffffff' : '#e3f7ff', drag: 2 })
+        fx.foam.spawn({ x: p.x + hit.normal.x * off + (Math.random() - 0.5) * o.radius * 1.6, y: p.y + hit.normal.y * off + (wall ? (Math.random() - 0.5) * o.radius * 1.4 : 0.02), z: p.z + hit.normal.z * off + (Math.random() - 0.5) * o.radius * 1.6, vy: wall ? -0.06 : 0.02, life: 1.6 + Math.random() * 2, size: s, color: sudsColor(), drag: 2 })
       }
       if (Math.random() < dt * 16 * P) {
         const col = tough ? (Math.random() < 0.5 ? '#1a1f16' : '#3a3a2a') : Math.random() < 0.5 ? '#4f7a3a' : '#6a8a4a'
@@ -1042,6 +1110,10 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       if (tough && !G.toughTip) {
         G.toughTip = true
         ui.toast('Tough grime! Keep scrubbing to crack it.', '#ffb36b')
+      }
+      if (crust && !G.crustTip && toolId() === 'sponge') {
+        G.crustTip = true
+        ui.toast('Calcium crust! A Scraper or Power Scrubber cracks it much faster.', '#ffb36b')
       }
     }
     return { removed, dirt }
@@ -1167,7 +1239,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     if (!using || !hit) G.lastOk = false
     if (!using) G.warnWater = G.warnDirty = false
     G.foam = Math.max(0, Math.min(1, G.foam + (scrubbing ? dt * 0.45 : -dt * 0.08)))
-    scrubSound(scrubbing, { speed: Math.min(1, G.aimSpeed / 3), dirt: res ? res.dirt : 0, power: toolPower() })
+    scrubSound(scrubbing, { speed: Math.min(1, G.aimSpeed / 3), dirt: res ? res.dirt : 0, power: Math.min(3, toolPower() / Math.max(1, G.hard)) })
     // Drips: brown when the sponge is dirty, clear for a moment after a rinse.
     if (vm.root.visible && (G.sponge > 0.25 || G.dripClean > 0) && Math.random() < dt * (G.dripClean > 0 ? 5 : 2.5 * G.sponge) * P) {
       vm.spongeWorld(vq)
@@ -1223,7 +1295,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
         fx.waves.fire(target.x, target.y + 0.03, target.z, '#ff5a4e', 5, 0.6)
         let n = 0
         for (let i = 0; i < 10; i++) {
-          const it = trash.nearest(target.x, target.z, 4.5)
+          const it = trash.nearest(target.x, target.z, 4.5, hazards?.covers)
           if (!it || G.netItems + it.size > capacity()) break
           trash.collect(it)
           G.netItems += it.size
@@ -1238,7 +1310,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
   }
 
   // --- Scrubber slot: pole brush, scraper, power scrubber ---------------------------------------------------
-  const slotPower = (id) => (TOOLS.find((x) => x.id === id)?.power || 1) * (1 + bonus('power')) * (1 + (clsBonus().area || 0))
+  const slotPower = (id) => (TOOLS.find((x) => x.id === id)?.power || 1) * (typeof S.franchisePower === 'function' ? S.franchisePower() : 1) * (1 + bonus('power')) * (1 + (clsBonus().area || 0))
   const slotRadius = (base, pw) => Math.min(1.2, base * (1 + (Math.sqrt(pw) - 1) * 0.6))
   const shareOf = (removed) => (removed * pool.cells.length) / (pool.grime.totalAll || 1)
   function scrubberSoundsOff() {
@@ -1281,7 +1353,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
           vs.addScaledVector(n, -vs.dot(n)).normalize()
           const sp = 3 + Math.random() * 2.5
           const r = slotRadius(BRUSH[id], pw) * 0.8
-          fx.foam.spawn({ x: p.x + vs.x * r + n.x * 0.08, y: p.y + vs.y * r + n.y * 0.08, z: p.z + vs.z * r + n.z * 0.08, vx: vs.x * sp + n.x * 1.5, vy: vs.y * sp + 1.5 + n.y, vz: vs.z * sp + n.z * 1.5, life: 1.2 + Math.random(), size: 0.06 + Math.random() * 0.08, color: Math.random() < 0.7 ? '#ffffff' : '#e3f7ff', gravity: -7, drag: 1.2 })
+          fx.foam.spawn({ x: p.x + vs.x * r + n.x * 0.08, y: p.y + vs.y * r + n.y * 0.08, z: p.z + vs.z * r + n.z * 0.08, vx: vs.x * sp + n.x * 1.5, vy: vs.y * sp + 1.5 + n.y, vz: vs.z * sp + n.z * 1.5, life: 1.2 + Math.random(), size: 0.06 + Math.random() * 0.08, color: sudsColor(), gravity: -7, drag: 1.2 })
         }
         if (scrubbing && id === 'poleBrush' && Math.random() < dt * 2) sfx.squeak()
       }
@@ -1552,7 +1624,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     robo.model.rotation.set(0, robo.heading - Math.PI / 2, Math.sin(t * 13) * 0.01)
     // Scrub under the brush roller at its nose.
     vs.set(robo.x + Math.sin(robo.heading) * 0.3, fy, robo.z + Math.cos(robo.heading) * 0.3)
-    const r = pool.grime.stamp(vs, UP, BRUSH.robot, SCRUB_TEXEL * ROBOT.rate * dt, { power: 1.5 })
+    const r = pool.grime.stamp(vs, UP, BRUSH.robot, SCRUB_TEXEL * ROBOT.rate * Math.sqrt(toolPower()) * dt, { power: 1.5 })
     const removed = r.removed
     const broke = r.broke.slice()
     const cleared = r.cleared.slice()
@@ -1701,10 +1773,15 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     setBarrier(true)
     sfx.win(true)
     hud.flash('rgba(255,255,255,0.7)')
-    for (let i = 0; i < 6; i++) setTimeout(() => {
+    // The finish celebration (cheer cosmetics: more, bigger and higher bursts).
+    const cheer = lookOf('cheer')?.id
+    const bursts = cheer === 'cheer:fireworks' ? 14 : cheer === 'cheer:confetti' ? 10 : 6
+    for (let i = 0; i < bursts; i++) setTimeout(() => {
       const x = POOL.x0 + Math.random() * (POOL.x1 - POOL.x0)
       const z = POOL.z0 + Math.random() * (POOL.z1 - POOL.z0)
-      burst(x, 0.5, z, 30, ['#ff4d6d', '#ffd84a', '#4dd8ff', '#7dff8a', '#c77dff', '#ffffff'], 6)
+      const up = cheer === 'cheer:fireworks' ? 4 + Math.random() * 4 : 0.5
+      burst(x, up, z, cheer ? 45 : 30, ['#ff4d6d', '#ffd84a', '#4dd8ff', '#7dff8a', '#c77dff', '#ffffff'], cheer === 'cheer:fireworks' ? 9 : 6)
+      if (cheer === 'cheer:confetti') burst(x, 2.5, z, 40, ['#ff9bd2', '#ffe27a', '#9fe8ff'], 4, 'bits')
       sfx.sparkle()
     }, 250 * i)
   }
@@ -1727,7 +1804,9 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     const teamNames = team ? coop.partnerNames.join(', ') : ''
     // Pays the job, records it and unlocks the next pool (rules.js jobFinish).
     const paid = S.jobFinish({ time: G.time, maxTier: G.maxTier }, team) || { bonus: 0, teamBonus: 0 }
-    const { bonus, teamBonus } = paid
+    const { bonus, teamBonus, wins = 0, firstWin = false, dailyBonus = false, late = false, mastery = null } = paid
+    const contract = G.contract || CONTRACTS[0]
+    const mastLine = mastery?.gained?.length ? `<div class="lv-res-row lv-mastery"><span>★ Mastery +${mastery.gained.length} <span class="why">(${mastery.stars}/10)</span></span><b>${mastery.reward ? `+${fmt(mastery.reward.wins)} Wins` : ''}</b></div>` : ''
     G.earned += bonus + teamBonus
     // Weekly city leaderboard (not the tutorial). A server keeping the player records it itself.
     const reported = G.tut < 0 && job.location?.id ? (S.serverRun() ? true : reportJob(job.location.id, G.time, stars)) : false
@@ -1753,7 +1832,11 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
           <div class="lv-res-row"><span>🔥 Best streak x${STREAK[G.maxTier].mult} <span class="why">(reach x3)</span></span><b>${starStreak ? '⭐' : '—'}</b></div>
           <div class="lv-res-row"><span>🗑 Trash collected</span><b>${G.collected}</b></div>
           <div class="lv-res-row"><span>🧽 Sections · stains cracked</span><b>${G.sectionsDone} · ${G.stainsBroken}</b></div>
-          <div class="lv-res-row"><span>🎁 Job bonus${stars > 1 ? ` (x${[1, 1.25, 1.5][stars - 1]} stars)` : ''}</span><b>+${fmt(bonus)}</b></div>
+          <div class="lv-res-row"><span>🎁 Job bonus${stars > 1 ? ` (x${[1, 1.25, 1.5][stars - 1]} stars)` : ''}${dailyBonus ? ' <span class="why">(Daily Pool bonus)</span>' : ''}</span><b>+${fmt(bonus)}</b></div>
+          ${contract.id !== 'normal' ? `<div class="lv-res-row"><span>📜 ${contract.name} contract</span><b>${late ? 'too slow · x1' : `x${contract.pay} pay`}</b></div>` : ''}
+          ${mastLine}
+          ${firstWin ? '<div class="lv-res-row lv-first"><span>🌅 First win of the day</span><b>x2 pay</b></div>' : ''}
+          ${wins ? `<div class="lv-res-row"><span>🏆 Wins earned</span><b>+${fmt(wins)}</b></div>` : ''}
           ${team ? `<div class="lv-res-row"><span>🤝 Finished together <span class="why">(${teamNames})</span></span><b>+${fmt(teamBonus)}</b></div>` : ''}
           ${reported ? '<div class="lv-res-row lv-city"><span>🏙 City this week</span><b class="city-rank">…</b></div>' : ''}
           <div class="lv-res-big">💰 <span class="cnt">0</span> Coins</div>
@@ -1979,6 +2062,25 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     }
     updatePatches(dt, t)
     updateRobot(dt, t)
+    // Hazards: aimed at the water (within the tool's reach) or the basin.
+    {
+      const w = aimWater(tool === 'net' ? REACH.net : REACH.gun)
+      hzAim.ok = !!w
+      if (w) hzAim.v.copy(w)
+      const fl = G.phase === 'scrub' ? pool.raycast(eyeO, eyeD, REACH.net) : null
+      hazards.update(dt, t, {
+        phase: G.phase,
+        tool,
+        using: use,
+        aim: hzAim.ok ? hzAim.v : null,
+        aimFloor: fl,
+        waterY: waterY(),
+        floorY: pool.floorY,
+        power: toolPower() / Math.max(0.1, G.hard),
+        drained: drained(),
+        progress: G.sectionsDone / pool.cells.length,
+      })
+    }
     if (tool !== 'gun') soundLoop('spray', false)
     if (G.phase === 'scrub') updateStreak(dt, !!out.scrubbing)
     vm.headWorld(headLocal)
@@ -1991,7 +2093,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     if (bot.visible) {
       const wy = waterY()
       if (!drained() && trash.remaining > 0) {
-        if (!G.botTarget || G.botTarget.state !== 'float') G.botTarget = trash.nearest(bot.position.x, bot.position.z, 40)
+        if (!G.botTarget || G.botTarget.state !== 'float') G.botTarget = trash.nearest(bot.position.x, bot.position.z, 40, hazards?.covers)
         const it = G.botTarget
         if (it) {
           const dx = it.x - bot.position.x
@@ -2091,7 +2193,12 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     const sectPct = (100 * pool.cells.reduce((s, c) => s + (c.clean ? 1 : 1 - c.dirt / (c.dirt0 || 1)), 0)) / pool.cells.length
     hud.progress(trashPct, G.sectionsDone, pool.cells.length, sectPct)
     setPoolIntensity(G.phase === 'refill' || G.phase === 'done' ? 1 : (trashPct / 100) * 0.3 + (sectPct / 100) * 0.7)
-    hud.timer(G.time)
+    hud.timer(G.time, G.limit)
+    if (G.limit && !G.lateWarned && G.time > G.limit) {
+      G.lateWarned = true
+      sfx.error?.()
+      ui.toast(`Too slow for the ${G.contract.name} contract: it now pays like Normal.`, '#ff6b6b')
+    }
     hud.scanCooldown(G.scanT / 8)
     hud.pulseMenu(S.state.coins >= 600 && !Object.values(S.state.upgrades || {}).some((v) => v > 0))
 

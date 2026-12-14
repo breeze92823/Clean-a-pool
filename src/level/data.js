@@ -75,15 +75,26 @@ export const VARIANTS = [
   { id: 'kiddie', shape: 'kiddie', mural: 'duckling', par: 300, trash: 60, grime: 1.05, water: '#6a9a6a', stains: 4, treasures: 2, leaves: 35 },
   { id: 'bathhouse', shape: 'backyard', mural: 'starfish', par: 660, trash: 140, grime: 1.15, water: '#5f8a58', stains: 9, treasures: 4, leaves: 90 },
   { id: 'hottub', shape: 'hottub', mural: 'bubbles', par: 270, trash: 45, grime: 1.5, water: '#6b8a4e', stains: 8, treasures: 3, leaves: 20 },
-  { id: 'hotel', shape: 'hotel', mural: 'compass', par: 720, trash: 160, grime: 1.2, water: '#55866a', stains: 11, treasures: 5, leaves: 100 },
-  { id: 'championship', shape: 'backyard', mural: 'sun', par: 780, trash: 170, grime: 1.3, water: '#57805c', stains: 12, treasures: 5, leaves: 110 },
-  { id: 'olympic', shape: 'olympic', mural: 'laurel', par: 1020, trash: 220, grime: 1.35, water: '#4f7e5e', stains: 16, treasures: 7, leaves: 140 },
-  { id: 'aquapark', shape: 'backyard', mural: 'octopus', par: 900, trash: 200, grime: 1.45, water: '#4f7a56', stains: 15, treasures: 6, leaves: 130 },
-  { id: 'manor', shape: 'manor', mural: 'ghost', par: 960, trash: 190, grime: 1.7, water: '#3c4f2e', stains: 24, treasures: 8, leaves: 140, leafTint: ['#3a2a1a', '#4a3520', '#2e2a20', '#3d3a22'] },
+  { id: 'hotel', oil: 4, shape: 'hotel', mural: 'compass', par: 720, trash: 160, grime: 1.2, water: '#55866a', stains: 11, treasures: 5, leaves: 100 },
+  { id: 'championship', oil: 6, shape: 'backyard', mural: 'sun', par: 780, trash: 170, grime: 1.3, water: '#57805c', stains: 12, treasures: 5, leaves: 110 },
+  { id: 'olympic', crust: 0.6, shape: 'olympic', mural: 'laurel', par: 1020, trash: 220, grime: 1.35, water: '#4f7e5e', stains: 16, treasures: 7, leaves: 140 },
+  { id: 'aquapark', crust: 0.8, oil: 3, shape: 'backyard', mural: 'octopus', par: 900, trash: 200, grime: 1.45, water: '#4f7a56', stains: 15, treasures: 6, leaves: 130 },
+  { id: 'manor', ice: 6, crust: 0.5, shape: 'manor', mural: 'ghost', par: 960, trash: 190, grime: 1.7, water: '#3c4f2e', stains: 24, treasures: 8, leaves: 140, leafTint: ['#3a2a1a', '#4a3520', '#2e2a20', '#3d3a22'] },
   // Event pools (LOCATIONS[i].event): open only while their season runs.
-  { id: 'frozen', shape: 'lagoon', mural: 'snowflake', par: 600, trash: 120, grime: 1.2, water: '#7fa6a8', stains: 8, treasures: 6, leaves: 40 },
+  { id: 'frozen', ice: 8, shape: 'lagoon', mural: 'snowflake', par: 600, trash: 120, grime: 1.2, water: '#7fa6a8', stains: 8, treasures: 6, leaves: 40 },
   { id: 'autumn', shape: 'lagoon', mural: 'maple', par: 600, trash: 120, grime: 1.1, water: '#6e7a44', stains: 6, treasures: 5, leaves: 140, leafTint: ['#d9531e', '#e8892a', '#c23a1c', '#e8b62a'] },
 ]
+// Special dirt per pool (above): oil = oil slicks on the water, crust = calcium crust on the floor
+// (0..1), ice = floating ice floes over the litter. Hazards switch on from a pool tier (lobby
+// LOCATIONS tier) and all at once on Nightmare contracts (hazards.js).
+export const HAZARDS = {
+  leaves: { tier: 4 }, // leaves blow onto the drained floor (also any pool with its own leaf colours)
+  wind: { tier: 2 }, // gusts push the litter and blow some back in
+  frog: { tier: 3 }, // a muddy frog hops across the floor
+  rain: { tier: 5 }, // a shower makes the grime tougher for a while
+}
+// Coins for the special dirt (x the pool's pay growth, like the rest of the job).
+export const HAZARD_COINS = { oil: 10, ice: 6, frog: 25 }
 // Speed-star par time per VARIANTS index (kept for older callers; VARIANTS[i].par is the source).
 export const PAR_TIME = VARIANTS.map((v) => v.par)
 // Variant for a lobby LOCATIONS id (falls back to the first).

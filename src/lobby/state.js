@@ -4,7 +4,7 @@
 // Offline, this copy (saved in localStorage) is all there is.
 //
 // Currencies: Coins (money) and Wins. Nothing is ever bought with a premium currency.
-import { ACHIEVEMENTS, DAILY_TASKS, PASS } from './data.js'
+import { ACHIEVEMENTS, PASS, seasonReward } from './data.js'
 import { knobs } from '../knobs.js'
 import * as R from '../rules/rules.js'
 
@@ -111,6 +111,28 @@ export const cls = () => R.cls(state)
 export const upgradeBonus = (id) => R.upgradeBonus(state, id)
 export const baseMult = () => R.baseMult(state)
 export const coinMult = () => R.coinMult(state, { knobs })
+export const winsMult = () => R.winsMult(state)
+export const gearPower = () => R.gearPower(state)
+export const topTier = () => R.topTier(state)
+export const poolTier = (loc) => R.poolTier(state, loc)
+export const poolHard = (loc) => R.poolHard(state, loc)
+export const poolStars = (id) => R.poolStars(state, id)
+export const contractOpen = (id, cid) => R.contractOpen(state, id, cid)
+export const franchisePower = () => R.franchisePower(state)
+export const nextTierCost = () => R.nextTierCost(state)
+export const buyCosmetic = (id) => run('buyCosmetic', { id })
+export const equipCosmetic = (kind, id) => run('equipCosmetic', { kind, id })
+export const setTitle = (id) => run('setTitle', { id })
+export const titleName = () => R.titleName(state)
+// Name-tag badge shown to the others: Franchise Level (+ title, see cosmetics).
+export const badge = () => [state.franchise ? `★${state.franchise}` : '', R.titleName(state)].filter(Boolean).join(' ')
+export const franchiseCost = () => R.franchiseCost(state)
+export const franchiseReady = () => R.franchiseReady(state)
+export const expandFranchise = () => run('expandFranchise')
+export const hasMastery = (id, mid) => R.hasMastery(state, id, mid)
+export const dailyPoolReward = () => R.dailyPoolReward(state)
+export const winPacksToday = () => R.winPacksToday(state)
+export const winPackPrice = (pack) => R.winPackPrice(state, pack)
 export const speedMult = () => 1 + upgradeBonus('speed') + (cls().bonus.speed || 0) + (state.speedUntil > now() ? 0.25 : 0)
 export const ownedToolCount = () => R.ownedToolCount(state)
 export const canAfford = (c) => R.canAfford(state, c)
@@ -131,7 +153,7 @@ export const buyNextTier = () => run('buyNextTier')
 export const unlockPool = (id) => run('unlockPool', { id })
 export const claimTask = (t) => run('claimTask', { id: t.id })
 export const claimAch = (a) => run('claimAch', { id: a.id })
-export const claimPass = (tier, track) => (run('claimPass', { tier, track }) ? PASS.tiers[tier][track] : null)
+export const claimPass = (tier, track) => (run('claimPass', { tier, track }) ? seasonReward(state.season || 1, tier, track) : null)
 export const visit = () => run('visit')
 export const walk = (n) => run('walk', { n })
 export const launch = (kind) => run('launch', { kind })
@@ -145,7 +167,7 @@ export async function openChest() {
 }
 
 // --- The pool job ---------------------------------------------------------------------
-export const jobStart = (location, kind) => run('jobStart', { location, kind }, { partyLocation: location })
+export const jobStart = (location, kind, contract = 'normal') => run('jobStart', { location, kind, contract }, { partyLocation: location, partyContract: kind === 'party' ? contract : undefined })
 export const jobEarn = (what, args) => run('jobEarn', { what, ...args })
 export const rent = (id) => run('rent', { id })
 export const jobFinish = (args, partners) => run('jobFinish', args, { partners })
@@ -155,8 +177,14 @@ export const jobLeave = () => run('jobLeave')
 export const taskProgress = (t) => R.taskProgress(state, t)
 export const taskClaimed = (t) => R.taskClaimed(state, t)
 export const achProgress = (a) => R.achProgress(state, a)
+export const dailyTasks = () => R.dailyTasks(state)
+export const taskCoins = (t) => R.taskCoins(state, t)
+export const rerollCost = () => R.rerollCost(state)
+export const rerollTask = (t) => run('rerollTask', { id: t.id })
+export const classPityLeft = () => R.classPityLeft(state)
+export const jackpotPityLeft = () => R.jackpotPityLeft(state)
 export const claimableCount = () =>
-  DAILY_TASKS.filter((t) => !taskClaimed(t) && taskProgress(t) >= t.goal).length +
+  dailyTasks().filter((t) => !taskClaimed(t) && taskProgress(t) >= t.goal).length +
   ACHIEVEMENTS.filter((a) => !state.achClaimed[a.id] && achProgress(a) >= a.goal).length
 export const passClaimable = (tier, track) => R.passClaimable(state, tier, track)
 export const passClaimableCount = () => PASS.tiers.reduce((n, _t, i) => n + (passClaimable(i, 'free') ? 1 : 0) + (passClaimable(i, 'prem') ? 1 : 0), 0)

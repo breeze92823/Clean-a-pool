@@ -650,6 +650,8 @@
 .unlock-early svg { width: 22px; height: 22px; }
 .loc-name { font-weight: 700; font-size: clamp(16px, 2.6vmin, 24px); margin-top: 10px; color: #18305e; }
 .loc-sub { font-size: 13px; font-weight: 600; opacity: 0.7; margin-top: 4px; }
+.loc-pow { font-size: 13px; font-weight: 700; color: #1f7f99; margin-top: 4px; }
+.loc-pow.weak { color: #d2452f; }
 .loc-place { font-size: 13px; font-weight: 700; color: #1f7f99; margin-top: 2px; }
 .team-panel { background: #fff3dc !important; }
 .size-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 10px 0 20px; }
@@ -695,3 +697,26 @@
   .leave-big { min-height: 46px; }
   .hud-modal { gap: 8px; }
 }
+
+/* Contract picker + Pool Mastery (panels.js teamContract). */
+.contract-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.contract-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; min-height: 44px; border-radius: 10px; border: 3px solid #8cc6dc; background: #f3fbff; color: #18305e; font: inherit; cursor: pointer; text-align: center; }
+.contract-card b { font-size: clamp(16px, 2.4vmin, 22px); }
+.contract-card .cc-pay { font-weight: 800; color: #2f8f4a; }
+.contract-card small { font-size: 12px; opacity: 0.8; }
+.contract-card .cc-pow { font-size: 12px; font-weight: 700; color: #1f7f99; }
+.contract-card em { font-style: normal; font-size: 11px; font-weight: 700; color: #d2452f; }
+.contract-card.locked { filter: grayscale(0.8); opacity: 0.7; }
+.mastery-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin-top: 8px; font-size: 13px; font-weight: 600; color: #18305e; }
+.mastery-goal i { font-style: normal; color: #b8c4d6; margin-right: 6px; }
+.mastery-goal.on i { color: #f2a81d; }
+@media (max-width: 640px) { .contract-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mastery-list { grid-template-columns: 1fr; } }
+
+/* Franchise Expansion (panels.js franchise) + its HUD button. */
+.mini.fran { position: relative; }
+.mini.fran svg { filter: hue-rotate(220deg) saturate(1.4) drop-shadow(0 3px 0 rgba(0, 0, 0, 0.3)); }
+.mini.fran .badge { position: absolute; top: -6px; right: -6px; }
+.fran-need { margin: 10px 0; padding: 10px; border-radius: 8px; background: #ffe3dc; color: #a0321f; font-weight: 700; text-align: center; }
+.fran-need.ok { background: #d9f5df; color: #1f7a3a; }
+.start-btn.fran-go.off { filter: grayscale(0.8); opacity: 0.75; }
+.rows .row em { font-style: normal; color: #2f8f4a; }

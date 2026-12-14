@@ -292,6 +292,7 @@
 .lv-res-row { display: flex; justify-content: space-between; gap: 12px; font-size: clamp(15px, 2.4vmin, 19px); line-height: 1.6; color: #0d1b3d; }
 .lv-res-row b { font-weight: 700; }
 .lv-res-row .why { opacity: 0.6; font-size: 0.85em; }
+.lv-res-row.lv-first { color: #c25a10; }
 .lv-res-big { text-align: center; font-weight: 700; font-size: clamp(26px, 5vmin, 40px); color: #e0a400; margin: 6px 0 2px; }
 .lv-res-finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
 .lv-res-finds img { width: 48px; height: 48px; object-fit: contain; background: #fff3da; border-radius: 10px; border: 2px solid #e8d6b0; }
@@ -331,3 +332,9 @@
 .lv-left { gap: min(calc(14 * var(--u)), 1.4vh); }
 @media (max-height: 700px) { .lv-left { top: max(calc(var(--safe-t) + 100px), 24vh); } }
 .lv-friend { display: block; width: 100%; min-height: 44px; margin-top: 8px; }
+
+/* Timed contracts: deadline in the clock, red once missed. */
+.lv-timer.limit { color: #ffe27a; }
+.lv-timer.late { color: #ff6b6b; animation: lv-late 0.8s ease-in-out infinite alternate; }
+@keyframes lv-late { to { opacity: 0.55; } }
+.lv-res-row.lv-mastery { color: #b86b00; }

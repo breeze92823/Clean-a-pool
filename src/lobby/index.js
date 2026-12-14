@@ -32,6 +32,7 @@ import { createPlayerPet } from './npcs.js'
 import { createPanels } from './panels.js'
 import { buildPlaza } from './plaza.js'
 import * as S from './state.js'
+import { applyDistrict } from './district.js'
 
 const tmpV = new Vector3()
 let api_launch = null
@@ -90,6 +91,7 @@ export function createLobby({ scene, camera, renderer, lighting, preset }) {
       pass: () => screens.pass('rewards'),
       plus: () => screens.shop('passes'),
       mult: () => panels.mult(),
+      franchise: () => panels.franchise(),
     }[id]
     go?.()
   }
@@ -312,7 +314,7 @@ export function createLobby({ scene, camera, renderer, lighting, preset }) {
           d.pad.set({ count: `${Math.max(0, Math.ceil(d.timer))}`, status: 'STARTING SOON' })
           if (d.timer < 3.5) sfx.count(d.timer <= 0.5)
         }
-        hud.center(`${Math.max(0, Math.ceil(d.timer))}`, `Daily Pool · bonus ${fmt(DAILY_POOL.reward)} Coins`, () => {
+        hud.center(`${Math.max(0, Math.ceil(d.timer))}`, S.state.daily.dailyPool ? 'Daily Pool · bonus claimed today' : `Daily Pool · bonus ${fmt(S.dailyPoolReward())} Coins`, () => {
           d.player = false
           d.state = 'idle'
           blockedPad = d.pad
@@ -512,17 +514,23 @@ export function createLobby({ scene, camera, renderer, lighting, preset }) {
     PHYSICS.jumpSpeed = baseJump * Math.sqrt(knobs.jumpPower) // height goes with speed squared
     snow.points.visible = knobs.weather !== 'none'
     pet.set(S.state.pet)
+    // The Franchise Level's district (sky, snowfall, repaint).
+    applyDistrict(S.state.franchise || 0, { lighting, snow, scene, skyNow: !api.away })
   }
   S.onChange(syncState)
   onKnobs(syncState)
-  syncState()
+  queueMicrotask(syncState) // after `api` below exists (the district reads api.away)
 
   // The others see our equipped pet (server roster `pet`).
+  // ...and our name-tag badge (Franchise Level + title).
   let sharedPet = null
+  let sharedBadge = null
   const sharePet = (force) => {
-    if (!force && sharedPet === S.state.pet) return
+    const badge = S.badge()
+    if (!force && sharedPet === S.state.pet && sharedBadge === badge) return
     sharedPet = S.state.pet
-    netSend('loadout', { pet: S.state.pet || '' })
+    sharedBadge = badge
+    netSend('loadout', { pet: S.state.pet || '', badge })
   }
   S.onChange(() => sharePet(false))
   // Against a server, what is earned while cut off from it is replaced by its copy afterwards.

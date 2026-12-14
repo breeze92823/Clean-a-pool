@@ -415,6 +415,14 @@ export const sfx = {
     tone(sfxBus, { freq: 140, type: 'sine', t, decay: 0.18, vol: 0.2, glide: 0.5 })
     bell(sfxBus, 91, t + 0.08, 0.16, 0.5)
   },
+  // Rain shower starting: a far-off thunder roll.
+  thunder() {
+    if (!ready()) return
+    const t = ctx.currentTime
+    noise(sfxBus, { t, dur: 1.6, vol: 0.18, type: 'lowpass', freq: 220, q: 0.7 })
+    noise(sfxBus, { t: t + 0.25, dur: 1.2, vol: 0.1, type: 'lowpass', freq: 140, q: 0.7 })
+    tone(sfxBus, { freq: 55, type: 'sine', t, decay: 1.4, vol: 0.14, glide: 0.8 })
+  },
   rustle() {
     if (!ready()) return
     noise(sfxBus, { dur: 0.16, vol: 0.06, type: 'bandpass', freq: 3000 + Math.random() * 1500, q: 0.8 })

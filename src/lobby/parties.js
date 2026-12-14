@@ -14,6 +14,7 @@
 import { player } from '../player.js'
 import { net, on as onNet, online, send, serverNow } from '../net.js'
 import { LOCATIONS, PARTY } from './data.js'
+import * as S from './state.js'
 
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)
 const locById = (id) => LOCATIONS.find((l) => l.id === id) || null
@@ -22,7 +23,7 @@ const REASONS = { busy: 'Someone is setting up this party', full: 'This party is
 export function createParties({ depot, hud, panels, sfx, glowFx, waves, P, launch, isBusy, remoteName }) {
   const bays = depot.bays
   // The local mirror of each pad (server copy online, the truth offline). Times are local ms.
-  const pads = bays.map((bay, i) => ({ pad: i, phase: 'idle', host: '', location: '', size: 0, friendsOnly: false, members: [], endsAt: 0, jobId: '' }))
+  const pads = bays.map((bay, i) => ({ pad: i, phase: 'idle', host: '', location: '', contract: 'normal', size: 0, friendsOnly: false, members: [], endsAt: 0, jobId: '' }))
   const view = bays.map(() => ({ key: '', card: '', truck: 'home', anim: 0 }))
   const me = () => (online() ? net.sessionId : 'me')
   const now = () => Date.now()
@@ -33,7 +34,7 @@ export function createParties({ depot, hud, panels, sfx, glowFx, waves, P, launc
   let wasOnline = false
 
   // --- Local rules (offline), mirroring backend party.ts --------------------------------------
-  const resetPad = (p) => Object.assign(p, { phase: 'idle', host: '', location: '', size: 0, friendsOnly: false, members: [], endsAt: 0, jobId: '' })
+  const resetPad = (p) => Object.assign(p, { phase: 'idle', host: '', location: '', contract: 'normal', size: 0, friendsOnly: false, members: [], endsAt: 0, jobId: '' })
   const partyOf = (who) => pads.find((p) => p.members.includes(who)) || null
   function leaveLocal(who) {
     const p = partyOf(who)
@@ -61,7 +62,7 @@ export function createParties({ depot, hud, panels, sfx, glowFx, waves, P, launc
   function setupLocal(i, who, o) {
     const p = pads[i]
     if (p.phase !== 'setup' || p.host !== who) return false
-    Object.assign(p, { phase: 'forming', location: o.location, size: o.size, friendsOnly: !!o.friendsOnly, jobId: `local-${i}-${now().toString(36)}` })
+    Object.assign(p, { phase: 'forming', location: o.location, contract: o.contract || 'normal', size: o.size, friendsOnly: !!o.friendsOnly, jobId: `local-${i}-${now().toString(36)}` })
     p.endsAt = now() + (p.members.length >= p.size ? PARTY.full : PARTY.countdown) * 1000
     return true
   }
@@ -73,7 +74,7 @@ export function createParties({ depot, hud, panels, sfx, glowFx, waves, P, launc
       else if (p.phase === 'forming') {
         const members = [...p.members]
         Object.assign(p, { phase: 'departing', endsAt: t + PARTY.depart * 1000 })
-        onLaunch({ pad: p.pad, jobId: p.jobId, location: p.location, members, names: members.map(nameOf) })
+        onLaunch({ pad: p.pad, jobId: p.jobId, location: p.location, contract: p.contract, members, names: members.map(nameOf) })
       } else if (p.phase === 'departing') Object.assign(p, { phase: 'away', endsAt: t + PARTY.awayTime * 1000, members: [] })
       else resetPad(p)
     }
@@ -119,14 +120,21 @@ export function createParties({ depot, hud, panels, sfx, glowFx, waves, P, launc
     panels.teamLocation(
       (loc) => {
         if (!stage) return
-        stage = { pad: i, step: 'size', location: loc.id }
-        panels.teamSize(
-          (o) => {
-            stage = null
-            setup(i, { location: loc.id, size: o.size, friendsOnly: o.friendsOnly })
-          },
-          () => leave(),
-        )
+        stage = { pad: i, step: 'contract', location: loc.id }
+        // Contract (difficulty) only where one beyond Normal exists for this pool.
+        const pickSize = (contract) => {
+          if (!stage) return
+          stage = { pad: i, step: 'size', location: loc.id, contract }
+          panels.teamSize(
+            (o) => {
+              stage = null
+              setup(i, { location: loc.id, contract, size: o.size, friendsOnly: o.friendsOnly })
+            },
+            () => leave(),
+          )
+        }
+        if (loc.event || !S.contractOpen(loc.id, 'hard')) pickSize('normal')
+        else panels.teamContract(loc, pickSize, () => leave())
       },
       () => leave(),
     )
@@ -176,7 +184,7 @@ export function createParties({ depot, hud, panels, sfx, glowFx, waves, P, launc
     if (!l.members.includes(me())) return
     blocked = null
     const loc = locById(l.location) || LOCATIONS[0]
-    launch({ kind: 'party', location: loc, pad: l.pad, jobId: l.jobId, members: l.members, names: l.members.map((id, i) => (id === me() ? 'You' : l.names?.[i] || nameOf(id))) })
+    launch({ kind: 'party', location: loc, contract: l.contract || 'normal', pad: l.pad, jobId: l.jobId, members: l.members, names: l.members.map((id, i) => (id === me() ? 'You' : l.names?.[i] || nameOf(id))) })
   }
 
   // --- Online mirror -------------------------------------------------------------------------------------
@@ -190,6 +198,7 @@ export function createParties({ depot, hud, panels, sfx, glowFx, waves, P, launc
       p.phase = s.phase
       p.host = s.host
       p.location = s.location
+      p.contract = s.contract || 'normal'
       p.size = s.size
       p.friendsOnly = s.friendsOnly
       p.members = [...s.members]
@@ -209,7 +218,7 @@ export function createParties({ depot, hud, panels, sfx, glowFx, waves, P, launc
     let sign
     if (p.phase === 'idle') sign = { count: '—/—', status: 'STEP ON TO CREATE A PARTY', color: '#4ff0ff' }
     else if (p.phase === 'setup') sign = { count: `${p.members.length}/—`, status: 'CHOOSING A LOCATION...', color: '#ffe066' }
-    else if (p.phase === 'forming') sign = { count: `${p.members.length}/${p.size}`, status: `${loc?.name.toUpperCase() || ''} · STARTING IN ${left}s${p.friendsOnly ? ' · FRIENDS' : ''}`, color: p.members.length >= p.size ? '#ffb35c' : '#7dff9e' }
+    else if (p.phase === 'forming') sign = { count: `${p.members.length}/${p.size}`, status: `${loc?.name.toUpperCase() || ''}${p.contract && p.contract !== 'normal' ? ` · ${p.contract.toUpperCase()}` : ''} · STARTING IN ${left}s${p.friendsOnly ? ' · FRIENDS' : ''}`, color: p.members.length >= p.size ? '#ffb35c' : '#7dff9e' }
     else sign = { count: '—/—', status: p.phase === 'away' ? 'OUT ON A JOB' : 'DEPARTING...', color: '#ff9d6b' }
     const key = sign.count + sign.status + sign.color
     if (key !== v.key) {

@@ -7,7 +7,7 @@ import * as bloxity from '../bloxity.js'
 import { COARSE_POINTER } from '../config.js'
 import { OFFER_CYCLE, OFFERS, offerItem } from './data.js'
 import { ICON } from './icons.js'
-import { baseMult, claimableCount, onChange, owns, passClaimableCount, state } from './state.js'
+import { baseMult, claimableCount, franchiseCost, franchiseReady, onChange, owns, passClaimableCount, state } from './state.js'
 
 const el = (tag, cls, html = '') => {
   const e = document.createElement(tag)
@@ -85,9 +85,12 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
   const bl = el('div', 'hud-bl')
   const multEl = el('button', 'mini', `${ICON.smile}<span class="stroke">x1.0</span>`)
   const plusEl = el('button', 'mini gold', `${ICON.plusBadge}<span class="stroke">GET PLUS</span>`)
+  const franEl = el('button', 'mini fran', `${ICON.star}<span class="stroke">FRANCHISE</span><span class="badge"></span>`)
+  franEl.setAttribute('aria-label', 'Franchise Expansion')
   tap(multEl, () => onMenu('mult'))
   tap(plusEl, () => onMenu('plus'))
-  bl.append(multEl, plusEl)
+  tap(franEl, () => onMenu('franchise'))
+  bl.append(multEl, plusEl, franEl)
   root.appendChild(bl)
 
   // --- Prompt ---
@@ -129,6 +132,9 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
   function refresh() {
     multEl.querySelector('span').textContent = `x${baseMult().toFixed(1)}`
     plusEl.style.display = state.passes.plus ? 'none' : ''
+    franEl.querySelector('span').textContent = state.franchise ? `FRANCHISE ★${state.franchise}` : 'FRANCHISE'
+    franEl.querySelector('.badge').classList.toggle('on', franchiseReady() && state.coins >= franchiseCost())
+    franEl.querySelector('.badge').textContent = '!'
     musicBtn.classList.toggle('off', state.muted.music)
     sfxBtn.classList.toggle('off', state.muted.sfx)
     const n = claimableCount()

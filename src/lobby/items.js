@@ -162,6 +162,32 @@ function brush(xl = false) {
   return g
 }
 
+// Steam Lance (franchise tool): a copper boiler gun with a long glowing nozzle.
+function steamLance() {
+  const g = new Group()
+  const copper = mat('#d9783a', { roughness: 0.35, metalness: 0.6 })
+  add(g, cyl(0.22, 0.22, 0.6, 16), copper, -0.1, 0.05, 0, 0, 0, Math.PI / 2)
+  add(g, cyl(0.24, 0.24, 0.05, 16), chrome(), -0.4, 0.05, 0, 0, 0, Math.PI / 2)
+  add(g, cyl(0.24, 0.24, 0.05, 16), chrome(), 0.2, 0.05, 0, 0, 0, Math.PI / 2)
+  add(g, cyl(0.05, 0.07, 0.75, 12), chrome(), 0.58, 0.05, 0, 0, 0, Math.PI / 2)
+  add(g, cyl(0.08, 0.08, 0.08, 12), mat('#ffb36b', { emissive: '#ff6a1f', emissiveIntensity: 1.4 }), 0.97, 0.05, 0, 0, 0, Math.PI / 2)
+  add(g, box(0.16, 0.42, 0.16), mat('#5a3a2a'), -0.25, -0.3, 0, 0, 0, 0.25)
+  add(g, cyl(0.06, 0.06, 0.2, 10), chrome(), -0.1, 0.32, 0)
+  return g
+}
+// Ultrasonic Brush (franchise tool): a chrome pole with a glowing violet emitter head.
+function ultrasonic() {
+  const g = new Group()
+  add(g, cyl(0.035, 0.035, 1.2, 8), chrome(), 0, 0.15, 0, 0, 0, 0.55)
+  const head = new Group()
+  head.position.set(0.32, -0.38, 0)
+  add(head, box(1.0, 0.12, 0.2), mat('#3a2a6a', { roughness: 0.4 }), 0, 0, 0)
+  add(head, box(0.92, 0.06, 0.16), mat('#c9a8ff', { emissive: '#8f5fff', emissiveIntensity: 1.2 }), 0, -0.09, 0)
+  for (let i = -1; i <= 1; i++) add(head, cyl(0.05, 0.05, 0.08, 10), mat('#e6d8ff', { emissive: '#b07dff', emissiveIntensity: 1 }), i * 0.32, 0.09, 0)
+  g.add(head)
+  return g
+}
+
 // --- Robots ("pets") -------------------------------------------------------------------
 // Skimmer Ray: a white hover skimmer on two pontoons with a brush bar and a camera mast.
 function skimmer() {
@@ -293,7 +319,7 @@ function roboCleaner() {
   return g
 }
 
-const BUILDERS = { poleBrush, scraper, powerScrubber, foamCannon, roboCleaner, net, sponge, starter, magnet, minigun, golden, watergun, cyclone, brush: () => brush(false), brushXL: () => brush(true), skimmer, tread, bubble }
+const BUILDERS = { poleBrush, scraper, powerScrubber, foamCannon, roboCleaner, net, sponge, starter, magnet, minigun, golden, watergun, cyclone, brush: () => brush(false), brushXL: () => brush(true), steamLance, ultrasonic, skimmer, tread, bubble }
 
 // baked: merged to one mesh per material (for models that only move as a whole).
 export function itemModel(id, { baked = false, shadows = true } = {}) {

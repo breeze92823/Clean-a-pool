@@ -109,9 +109,13 @@ export function createLevelHud({ sfx, onShop, onUpgrades, onBook, onScan, onSlot
       prog.querySelector('.s-pct').textContent = `${sectPct.toFixed(1)}%`
       prog.querySelector('.s-bar').style.width = `${sectPct}%`
     },
-    timer(s) {
-      const txt = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+    // limit: a timed contract's deadline (s); the clock shows it and turns red once past.
+    timer(s, limit = 0) {
+      const mmss = (v) => `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(Math.floor(v % 60)).padStart(2, '0')}`
+      const txt = limit ? `${mmss(s)} / ${mmss(limit)}` : mmss(s)
       if (timer.textContent !== txt) timer.textContent = txt
+      timer.classList.toggle('limit', !!limit)
+      timer.classList.toggle('late', !!limit && s > limit)
     },
     // slots: [{ id, key, label, icon }]
     slots(list) {

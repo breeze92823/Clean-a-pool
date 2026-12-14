@@ -146,7 +146,8 @@ export const economy = {
     const o = S.state.offline
     if (o.spins < 1) return { ok: false, reason: 'none' }
     o.spins--
-    const w = roll(WHEEL.prizes)
+    // Bad-luck protection: the jackpot is certain by the WHEEL.pity-th spin.
+    const w = S.jackpotPityLeft() <= 1 ? WHEEL.prizes.find((p) => p.jackpot) : roll(WHEEL.prizes)
     if (w.id === 'spins8') o.spins += w.amount
     localSpin()
     S.touch('spin')
@@ -242,6 +243,7 @@ export const economy = {
       if (S.serverRun()) return null
     }
     if (!S.local('classCost', { pay })) return null
+    if (S.classPityLeft() <= 1) return 'allRounder' // bad-luck protection
     return roll(CLASSES.filter((c) => c.weight > 0)).id
   },
 }

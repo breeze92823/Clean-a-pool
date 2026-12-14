@@ -4,7 +4,7 @@
 // is the local save (state.js). Prices are Coins or Wins only.
 import * as bloxity from '../bloxity.js'
 import './screens.css'
-import { CLASS_SPIN, CLASSES, DAILY_REWARDS, DAILY_SKIP, DAILY_TASKS, GAMEPASSES, ITEMS, PASS, PETS, QUICK_PACKS, SPIN_PACKS, TOOL_GROUPS, TOOLS, UPGRADES, WHEEL, WIN_PACKS, upgradeCost } from './data.js'
+import { CLASS_SPIN, CLASSES, COSMETIC_KINDS, COSMETICS, DAILY_REWARDS, DAILY_SKIP, DAILY_TASKS, GAMEPASSES, LOCATIONS, seasonEndsAt, seasonReward, seasonTheme, titleText, TITLES, ITEMS, PASS, PETS, QUICK_PACKS, SPIN_PACKS, TOOL_GROUPS, TOOLS, UPGRADES, WHEEL, WIN_PACK_LIMIT, WIN_PACKS, upgradeCost } from './data.js'
 import { economy, grantWedge } from './economy.js'
 import { fmt } from './hud.js'
 import { ICON, ticket, XICON } from './icons.js'
@@ -18,6 +18,13 @@ const clock = (ms) => {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
 const ITEM_ICON = { scan: XICON.scan, speed: XICON.speed, cleanTools: XICON.cleanTools }
+// A small picture of a cosmetic: its colours, with an emoji for the kind.
+const KIND_EMOJI = { skin: '🧽', trail: '🫧', truck: '🚚', cheer: '🎆' }
+function swatch(c) {
+  const cols = c.colors || (c.color ? [c.color, c.color] : ['#ff4d6d', '#ffd84a', '#4dd8ff'])
+  const bg = cols.length > 1 ? `linear-gradient(135deg, ${cols.join(', ')})` : cols[0]
+  return `<span class="cos-sw ${c.glow ? 'glow' : ''}" style="background:${bg}">${c.id === 'cheer:confetti' ? '🎊' : KIND_EMOJI[c.kind]}</span>`
+}
 
 export function createScreens({ hud, sfx, thumb, celebrate, spinWheel }) {
   const h = hud.el
@@ -138,7 +145,8 @@ export function createScreens({ hud, sfx, thumb, celebrate, spinWheel }) {
       goBtn.textContent = spinning ? 'SPINNING' : 'SPIN'
       goBtn.classList.toggle('off', spinning || !free)
       root.querySelector('.spin-count').textContent = `${sp.spins} spin${sp.spins === 1 ? '' : 's'} available`
-      root.querySelector('.spin-note').textContent = free ? '' : `No spins left. A free spin arrives every ${WHEEL.cooldown / 60} minutes.`
+      const jp = S.jackpotPityLeft()
+      root.querySelector('.spin-note').textContent = `${free ? '' : `No spins left. A free spin arrives every ${WHEEL.cooldown / 60} minutes. `}Jackpot guaranteed within ${jp} spin${jp > 1 ? 's' : ''}.`
     })
     void refresh
   }
@@ -306,9 +314,11 @@ export function createScreens({ hud, sfx, thumb, celebrate, spinWheel }) {
     const t = TOOLS.find((x) => x.id === invSel) || TOOLS[0]
     const owned = S.owns(t.id)
     const eq = S.state.gear[t.group] === t.id
-    const det = h('div', 'sc-panel tool-detail', `<div class="td-pic"><img src="${thumb(t.id)}" alt=""/></div><h3>${t.name}</h3><span class="td-pill ${eq ? 'eq' : owned ? 'own' : ''}">${eq ? 'EQUIPPED' : owned ? 'OWNED' : 'LOCKED'}</span><p>${t.desc}</p><h4>BASE STATS</h4>${t.stats.map(([k, v]) => `<div class="st"><span>${k}</span><b>${v}</b></div>`).join('')}`)
-    const act = eq ? h('button', 'big-btn gray', 'EQUIPPED') : owned ? h('button', 'big-btn blue', 'EQUIP') : h('button', 'big-btn green', costHtml(t.cost))
-    if (!eq)
+    const det = h('div', 'sc-panel tool-detail', `<div class="td-pic"><img src="${thumb(t.id)}" alt=""/></div><h3>${t.name}</h3><span class="td-pill ${eq ? 'eq' : owned ? 'own' : ''}">${eq ? 'EQUIPPED' : owned ? 'OWNED' : 'LOCKED'}</span><p>${t.desc}</p><h4>BASE STATS</h4>${t.group !== 'robot' ? `<div class="st pow"><span>Cleaning Power</span><b>⚡ ${t.power}</b></div>` : ''}${t.stats.map(([k, v]) => `<div class="st"><span>${k}</span><b>${v}</b></div>`).join('')}`)
+    const gated = !owned && t.franchise && (S.state.franchise || 0) < t.franchise
+    const act = eq ? h('button', 'big-btn gray', 'EQUIPPED') : owned ? h('button', 'big-btn blue', 'EQUIP') : gated ? h('button', 'big-btn gray', `🔒 FRANCHISE LV ${t.franchise}`) : h('button', 'big-btn green', costHtml(t.cost))
+    if (gated) tap(act, () => hud.toast(`Unlocks at Franchise Level ${t.franchise}: expand at the Franchise office (UPGRADES).`, '#ffb36b'))
+    else if (!eq)
       tap(act, () => {
         if (owned) {
           S.equipTool(t.id)
@@ -377,7 +387,7 @@ export function createScreens({ hud, sfx, thumb, celebrate, spinWheel }) {
     screen('scr-shop', (root) => {
       const keep = root.querySelector('.sc-body')?.scrollTop || 0
       root.innerHTML = ''
-      const tabs = `<div class="shop-tabs"><button data-t="passes" class="shop-tab stroke ${shopTab === 'passes' ? 'on' : ''}">GAMEPASSES</button><button data-t="wins" class="shop-tab stroke ${shopTab === 'wins' ? 'on' : ''}">WINS</button></div>`
+      const tabs = `<div class="shop-tabs"><button data-t="passes" class="shop-tab stroke ${shopTab === 'passes' ? 'on' : ''}">GAMEPASSES</button><button data-t="wins" class="shop-tab stroke ${shopTab === 'wins' ? 'on' : ''}">WINS</button><button data-t="cosmetics" class="shop-tab stroke ${shopTab === 'cosmetics' ? 'on' : ''}">COSMETICS</button></div>`
       const { body, head } = panel(root, { icon: ICON.shop.replace('class="ic"', ''), title: 'SHOP', tabs, cls: 'shop-panel' })
       for (const b of head.querySelectorAll('.shop-tab'))
         tap(b, () => {
@@ -410,18 +420,98 @@ export function createScreens({ hud, sfx, thumb, celebrate, spinWheel }) {
       // Wins packs.
       const wp = h('div', 'shop-sec', '<h3 class="sec-title stroke">WINS</h3>')
       wp.id = 'shop-wins'
+      wp.appendChild(h('div', 'wp-limit', winPackNote()))
       const packs = h('div', 'wp-grid')
       for (const p of WIN_PACKS) {
         const c = h('div', `wp-card ${p.wide ? 'wide' : ''}`, `<div class="wp-name stroke">${p.name.toUpperCase()}</div><div class="wp-ic">${Array.from({ length: Math.min(4, p.size) }, () => WIN).join('')}</div><div class="wp-amt stroke">+${p.wins} WINS</div>`)
-        const b = h('button', 'gold-btn', costHtml({ coins: p.coins }))
-        tap(b, () => bought(b, S.buyWinPack(p.id), `+${p.wins} Wins!`, { coins: p.coins }))
-        c.appendChild(b)
+        c.appendChild(winPackButton(p, 'gold-btn'))
         packs.appendChild(c)
       }
       wp.appendChild(packs)
       body.appendChild(wp)
+      body.appendChild(cosmeticsSection())
       body.scrollTop = keep
     })
+  }
+
+  // Cosmetics (Coins or Wins; pass ones show how to earn them) + name-tag titles.
+  function cosmeticsSection() {
+    const sec = h('div', 'shop-sec', '<h3 class="sec-title stroke">COSMETICS</h3>')
+    sec.id = 'shop-cosmetics'
+    for (const [kind, label] of COSMETIC_KINDS) {
+      sec.appendChild(h('h4', 'cos-kind stroke', label))
+      const grid = h('div', 'cos-grid')
+      for (const c of COSMETICS.filter((x) => x.kind === kind)) {
+        const owned = !!S.state.cosmetics?.[c.id]
+        const eq = S.state.look?.[kind] === c.id
+        if (c.season && !owned) continue // pass rewards appear once earned
+        const card = h('div', `cos-card ${eq ? 'eq' : ''}`, `${swatch(c)}<b>${c.name}</b>${c.season ? '<small>Season reward</small>' : ''}`)
+        const b = eq ? h('button', 'gold-btn owned', 'EQUIPPED ✓') : owned ? h('button', 'gold-btn', 'EQUIP') : h('button', 'gold-btn', costHtml(c.cost))
+        tap(b, () => {
+          if (eq) {
+            S.equipCosmetic(kind, '')
+            return sfx.close()
+          }
+          if (owned) {
+            S.equipCosmetic(kind, c.id)
+            return sfx.join()
+          }
+          bought(b, S.buyCosmetic(c.id), `${c.name} unlocked!`, c.cost)
+        })
+        card.appendChild(b)
+        grid.appendChild(card)
+      }
+      sec.appendChild(grid)
+    }
+    // Titles shown on your name tag (earned: Mastery, Franchise, the pass, playing).
+    sec.appendChild(h('h4', 'cos-kind stroke', 'TITLES'))
+    const ids = Object.keys(S.state.titles || {})
+    const tg = h('div', 'cos-grid')
+    if (!ids.length) tg.appendChild(h('p', 'cos-none', `Earn titles from Pool Mastery (10★), Franchise Levels, the season pass and playing (${Object.values(TITLES).slice(5).join(', ')}).`))
+    for (const id of ids) {
+      const on = S.state.title === id
+      const card = h('div', `cos-card ${on ? 'eq' : ''}`, `<span class="cos-sw">🏷</span><b>${titleText(id, LOCATIONS)}</b>`)
+      const b = h('button', `gold-btn ${on ? 'owned' : ''}`, on ? 'SHOWN ✓' : 'SHOW')
+      tap(b, () => {
+        S.setTitle(on ? '' : id)
+        sfx.join()
+      })
+      card.appendChild(b)
+      tg.appendChild(card)
+    }
+    sec.appendChild(tg)
+    return sec
+  }
+
+  // Wins packs: WIN_PACK_LIMIT.perDay a day, each one today pricier than the last.
+  const winPackNote = () => {
+    const left = WIN_PACK_LIMIT.perDay - S.winPacksToday()
+    return left > 0 ? `${left} of ${WIN_PACK_LIMIT.perDay} Wins packs left today · each one costs more` : 'Sold out for today · new stock at 00:00 UTC'
+  }
+  function winPackButton(p, cls) {
+    const soldOut = S.winPacksToday() >= WIN_PACK_LIMIT.perDay
+    const cost = { coins: S.winPackPrice(p) }
+    const b = h('button', `${cls} ${soldOut ? 'off' : ''}`, soldOut ? 'SOLD OUT' : costHtml(cost))
+    tap(b, () => {
+      if (soldOut) return hud.toast('Wins packs are sold out until tomorrow', '#ffb36b')
+      bought(b, S.buyWinPack(p.id), `+${p.wins} Wins!`, cost)
+    })
+    return b
+  }
+
+  // Daily task reroll: the first one each day is free, then Coins.
+  function rerollButton(t, cls) {
+    const cost = S.rerollCost()
+    const b = h('button', cls, cost ? `↻ ${costHtml({ coins: cost })}` : '↻ FREE')
+    b.title = 'Swap this task for another'
+    tap(b, () => {
+      const r = S.rerollTask(t)
+      if (r) {
+        sfx.join()
+        hud.toast(`New task: ${DAILY_TASKS.find((x) => x.id === r.id)?.name}`, '#7dd8ff')
+      } else bought(b, false, '', { coins: cost })
+    })
+    return b
   }
 
   // ============================== UPGRADES ==============================
@@ -445,11 +535,10 @@ export function createScreens({ hud, sfx, thumb, celebrate, spinWheel }) {
       for (const q of QUICK_PACKS) {
         const p = WIN_PACKS.find((w) => w.id === q.id)
         const c = h('div', 'qp', `<div class="qp-ic">${Array.from({ length: q.label === 'SMALL' ? 1 : q.label === 'MEDIUM' ? 2 : 3 }, () => WIN).join('')}</div><b>${q.label}</b><small>+${p.wins} Wins</small>`)
-        const b = h('button', 'qp-buy', costHtml({ coins: p.coins }))
-        tap(b, () => bought(b, S.buyWinPack(p.id), `+${p.wins} Wins!`, { coins: p.coins }))
-        c.appendChild(b)
+        c.appendChild(winPackButton(p, 'qp-buy'))
         side.appendChild(c)
       }
+      side.appendChild(h('div', 'wp-limit', winPackNote()))
       root.appendChild(side)
     })
   }
@@ -466,6 +555,11 @@ export function createScreens({ hud, sfx, thumb, celebrate, spinWheel }) {
     if (r.classSpin) bits.push([ticket('#b07dff'), `+${r.classSpin}`, 'Class Spin'])
     if (r.pet) bits.push([`<img src="${thumb(r.pet)}" alt=""/>`, '', PETS.find((p) => p.id === r.pet).name])
     if (r.tool) bits.push([`<img src="${thumb(r.tool)}" alt=""/>`, '', TOOLS.find((t) => t.id === r.tool).name])
+    if (r.cosmetic) {
+      const c = COSMETICS.find((x) => x.id === r.cosmetic)
+      if (c) bits.push([swatch(c), '', c.name])
+    }
+    if (r.title) bits.push(['<span class="title-ic">🏷</span>', '', `Title: ${titleText(r.title, LOCATIONS)}`])
     return bits
   }
   function pass(tab = passTab) {
@@ -476,8 +570,11 @@ export function createScreens({ hud, sfx, thumb, celebrate, spinWheel }) {
       root.innerHTML = ''
       const lv = S.level()
       const nextTier = Math.min(PASS.tiers.length - 1, lv)
-      const nb = rewardBits(PASS.tiers[nextTier].free)
-      const { body } = panel(root, { icon: ticket('#2fd3c4'), title: 'POOLSIDE PASS', sub: `Tier ${nextTier + 1} · ${nb.map((b) => `${b[1]} ${b[2]}`).join(', ')}`, cls: 'pass-panel' })
+      const season = S.state.season || 1
+      const nb = rewardBits(seasonReward(season, nextTier, 'free'))
+      const left = Math.max(0, seasonEndsAt(season) - Date.now())
+      const ends = left > 86_400_000 ? `${Math.floor(left / 86_400_000)}d left` : `${Math.floor(left / 3_600_000)}h left`
+      const { body } = panel(root, { icon: ticket('#2fd3c4'), title: `SEASON ${season} · ${seasonTheme(season).name.toUpperCase()}`, sub: `${ends} · Tier ${nextTier + 1}: ${nb.map((b) => `${b[1]} ${b[2]}`).join(', ')}`, cls: 'pass-panel' })
       const into = S.state.passXP % PASS.xpPerTier
       const top = h('div', 'pass-top', `<button data-t="rewards" class="pt-tab stroke ${passTab === 'rewards' ? 'on' : ''}">REWARDS</button><button data-t="tasks" class="pt-tab stroke ${passTab === 'tasks' ? 'on' : ''}">DAILY TASKS</button><div class="pass-bar"><span>TIER ${lv} / ${PASS.tiers.length}</span><div class="pb"><i style="width:${lv >= PASS.tiers.length ? 100 : (into / PASS.xpPerTier) * 100}%"></i><b>${lv >= PASS.tiers.length ? 'MAX' : `${into} / ${PASS.xpPerTier} XP`}</b></div></div>`)
       for (const b of top.querySelectorAll('.pt-tab'))
@@ -488,13 +585,15 @@ export function createScreens({ hud, sfx, thumb, celebrate, spinWheel }) {
       body.appendChild(top)
       if (passTab === 'tasks') {
         const rows = h('div', 'task-rows')
-        for (const t of DAILY_TASKS) {
+        for (const t of S.dailyTasks()) {
           const p = S.taskProgress(t)
           const done = p >= t.goal
           const claimed = S.taskClaimed(t)
-          const r = h('div', 'task-row', `<div><b>${t.name}</b><small>+${fmt(t.coins)} Coins · +${t.xp} XP</small><div class="tb"><i style="width:${(p / t.goal) * 100}%"></i></div></div>`)
+          const coins = S.taskCoins(t)
+          const r = h('div', 'task-row', `<div><b>${t.name}</b><small>+${fmt(coins)} Coins · +${t.xp} XP</small><div class="tb"><i style="width:${(p / t.goal) * 100}%"></i></div></div>`)
+          if (!done && !claimed) r.appendChild(rerollButton(t, 'big-btn blue reroll'))
           const b = h('button', `big-btn ${claimed ? 'gray' : done ? 'gold' : 'gray'}`, claimed ? 'DONE ✓' : done ? 'CLAIM' : `${fmt(p)}/${fmt(t.goal)}`)
-          if (done && !claimed) tap(b, () => S.claimTask(t) && (sfx.win(), celebrate(`+${fmt(t.coins)} Coins`, 'coins')))
+          if (done && !claimed) tap(b, () => S.claimTask(t) && (sfx.win(), celebrate(`+${fmt(coins)} Coins`, 'coins')))
           r.appendChild(b)
           rows.appendChild(r)
         }
@@ -506,7 +605,7 @@ export function createScreens({ hud, sfx, thumb, celebrate, spinWheel }) {
         PASS.tiers.forEach((tier, i) => {
           const col = h('div', `pg-col ${i === nextTier ? 'cur' : ''}`, `<div class="pg-head ${tier.gift ? 'gift' : ''}">${tier.gift ? XICON.gift : ''}TIER ${i + 1}</div>`)
           for (const track of ['free', 'prem']) {
-            const bits = rewardBits(tier[track])
+            const bits = rewardBits(seasonReward(season, i, track))
             const claimed = !!S.state.passClaimed[`${i}_${track}`]
             const can = S.passClaimable(i, track)
             const cell = h('div', `pg-cell ${track} ${bits.length > 1 ? 'multi' : ''} ${claimed ? 'claimed' : ''}`, `<div class="pg-bits">${bits.map((b) => `<div class="bit"><span class="bi">${b[0]}</span><b>${b[1]}</b><small>${b[2]}</small></div>`).join('')}</div>`)
@@ -538,8 +637,9 @@ export function createScreens({ hud, sfx, thumb, celebrate, spinWheel }) {
       }
       tap(prev, () => scrollBy(-1))
       tap(next, () => scrollBy(1))
-      const nt = h('button', 'pb-btn', `NEXT TIER <span>${costHtml(PASS.nextTier)}</span>`)
-      tap(nt, () => bought(nt, S.buyNextTier(), 'Tier up!', PASS.nextTier))
+      const ntCost = S.nextTierCost()
+      const nt = h('button', 'pb-btn', `NEXT TIER <span>${costHtml(ntCost)}</span>`)
+      tap(nt, () => bought(nt, S.buyNextTier(), 'Tier up!', ntCost))
       const dr = h('button', 'pb-btn', 'DAILY REWARDS')
       tap(dr, () => daily())
       const n = S.passClaimableCount()
@@ -604,6 +704,8 @@ export function createScreens({ hud, sfx, thumb, celebrate, spinWheel }) {
         const rb = h('div', 'sc-body')
         rb.appendChild(h('p', 'cp-note', 'A spin equips its result. You can roll your current class again.'))
         rb.appendChild(h('div', 'cp-cur', `<span>${CLASSES.indexOf(cur) + 1}</span><div><b>${cur.name.toUpperCase()}</b><small>${cur.desc}</small></div>`))
+        const pityLeft = S.classPityLeft()
+        rb.appendChild(h('p', 'cp-pity', `🍀 All-Rounder guaranteed within <b>${pityLeft}</b> roll${pityLeft > 1 ? 's' : ''}`))
         const buy = h('button', 'cp-btn buy', `BUY 1 SPIN · ${fmt(CLASS_SPIN.coins)} ${COIN}`)
         const credit = h('button', `cp-btn ${S.state.classSpins ? '' : 'off'}`, `USE SPIN CREDIT · ${S.state.classSpins}`)
         const earned = h('div', 'cp-btn info', `EARNED SPINS · ${S.state.stats.classEarned || 0}`)

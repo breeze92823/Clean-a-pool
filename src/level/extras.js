@@ -4,6 +4,7 @@
 // standpipe where a dirty bucket is refilled.
 import {
   CircleGeometry,
+  Color,
   ConeGeometry,
   CylinderGeometry,
   DoubleSide,
@@ -199,7 +200,10 @@ export function createLeaves(parent, max = 140) {
   const o = new Object3D()
   const hide = new Matrix4().makeScale(0, 0, 0)
   // tint = optional list of leaf colours (autumn / spooky pools).
+  let lastTint = null
+  const tmpCol = new Color()
   function reset(n, rand, tint = null) {
+    lastTint = tint
     const cols = tint?.length ? tint : LEAF_COLS
     leaves.length = 0
     const { x0, x1, z0, z1, depth } = POOL
@@ -244,10 +248,36 @@ export function createLeaves(parent, max = 140) {
     if (n) mesh.instanceMatrix.needsUpdate = true
     return n
   }
+  // A leaf blown in (hazards.js): lands on the floor at (x, z). False when every slot is taken.
+  function drop(x, z, rand = Math.random) {
+    let i = leaves.findIndex((l) => !l.on)
+    if (i < 0) {
+      if (leaves.length >= max) return false
+      i = leaves.length
+      leaves.push({ x, z, on: false, col: '#a8692a' })
+      mesh.count = leaves.length
+    }
+    const l = leaves[i]
+    const cols = lastTint?.length ? lastTint : LEAF_COLS
+    l.x = x
+    l.z = z
+    l.on = true
+    l.col = cols[Math.floor(rand() * cols.length)]
+    o.position.set(x, -POOL.depth + 0.015, z)
+    o.rotation.set((rand() - 0.5) * 0.3, rand() * Math.PI * 2, (rand() - 0.5) * 0.3)
+    o.scale.setScalar(0.8 + rand() * 0.6)
+    o.updateMatrix()
+    mesh.setMatrixAt(i, o.matrix)
+    mesh.setColorAt(i, tmpCol.set(l.col))
+    mesh.instanceMatrix.needsUpdate = true
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    return true
+  }
   return {
     mesh,
     reset,
     sweep,
+    drop,
     get left() {
       return leaves.reduce((s, l) => s + (l.on ? 1 : 0), 0)
     },

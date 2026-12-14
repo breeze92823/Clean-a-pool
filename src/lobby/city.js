@@ -271,6 +271,7 @@ function streets(root) {
   plaza.rotation.x = -Math.PI / 2
   plaza.position.set((PLAZA.minX + PLAZA.maxX) / 2, 0.001, (PLAZA.minZ + PLAZA.maxZ) / 2)
   plaza.receiveShadow = true
+  plaza.name = 'plazaFloor' // tinted per district (district.js)
   root.add(plaza)
 
   const deco = new Group()

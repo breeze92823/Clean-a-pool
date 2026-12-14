@@ -292,6 +292,7 @@ export function buildGround(parent) {
 
 // --- Truck -------------------------------------------------------------------------------------------
 // The cargo bay floor is at y = 1, its doorway faces +Z. Spawn is inside.
+export const TRUCK_PAINT = new MeshStandardMaterial({ color: '#f2f5f9', roughness: 0.7 })
 export function buildTruck(parent, solids) {
   const t = textures()
   const g = new Group()
@@ -311,7 +312,8 @@ export function buildTruck(parent, solids) {
   // Cargo box: floor (diamond plate inside), walls, roof.
   const floorMat = new MeshStandardMaterial({ map: tiled(t.plate, 3, 6), roughness: 0.5, metalness: 0.5 })
   add(g, box(W - 0.2, 0.12, L), floorMat, 0, 1, zc)
-  const outer = mat('#f2f5f9')
+  // Its own material: the cargo box's paint is a cosmetic (TRUCK_PAINT.color.set).
+  const outer = TRUCK_PAINT
   const inner = mat('#dfe5ec')
   for (const s of [-1, 1]) {
     add(g, box(0.1, H, L), outer, s * (W / 2), 1 + H / 2, zc).castShadow = true

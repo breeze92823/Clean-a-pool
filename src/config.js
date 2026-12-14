@@ -92,6 +92,29 @@ export const TIME_OF_DAY = {
     exposure: 1.15,
   },
 }
+// Plaza districts (lobby/district.js, ids = lobby/data.js DISTRICTS): a Franchise Expansion swaps
+// the plaza's sky, turns the snowfall off and repaints shared materials (cached colour -> new colour).
+export const DISTRICT_LOOK = {
+  winter: { sky: null, snow: true, recolor: {} },
+  summer: {
+    sky: {
+      ...TIME_OF_DAY.day,
+      zenith: '#1f86f0',
+      horizon: '#ffe6bf',
+      sunColor: '#fff0c8',
+      sunIntensity: 2.6,
+      sunElevation: 62,
+      hemiSky: '#fff1d6',
+      hemiGround: '#d9b98a',
+      exposure: 1.0,
+    },
+    snow: false,
+    // Snow -> warm sand (snow caps, drifts and snowmen become sand sculptures).
+    recolor: { '#f3f7ff': '#f2d39c' },
+    floor: '#ffe2b0', // warm tint over the plaza's grey herringbone
+  },
+}
+
 // Skies for the first-play intro cutscene (level/intro.js): a party night that
 // stays readable, then a warm early morning. Same keys as TIME_OF_DAY moods.
 export const INTRO_SKY = {

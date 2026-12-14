@@ -93,6 +93,32 @@ export function createTrash(parent, count, seed = 1, mix = TRASH) {
       it.state = 'gone'
       remaining--
     },
+    // Wind (hazards.js): up to n collected items blow back in along the `side` edge (-1 west, 1 east).
+    // Returns how many came back.
+    refloat(n, side = 1, rand = Math.random) {
+      let k = 0
+      for (const it of items) {
+        if (k >= n) break
+        if (it.state !== 'gone') continue
+        it.state = 'float'
+        it.hidden = false
+        it.x = side > 0 ? POOL.x1 - 0.5 : POOL.x0 + 0.5
+        it.z = POOL.z0 + 0.6 + rand() * (POOL.z1 - POOL.z0 - 1.2)
+        it.vx = -side * (0.6 + rand() * 0.6)
+        it.vz = (rand() - 0.5) * 0.4
+        remaining++
+        k++
+      }
+      return k
+    },
+    // A gust: every floating item drifts along (dx, dz) (m/s added).
+    gust(dx, dz) {
+      for (const it of items) {
+        if (it.state !== 'float') continue
+        it.vx += dx
+        it.vz += dz
+      }
+    },
     // Pushes floating items away from a point (net splash, spray).
     push(x, z, r, power) {
       for (const it of items) {

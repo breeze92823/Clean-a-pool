@@ -67,7 +67,7 @@ export function createRemotePlayers(scene) {
 
   return {
     count: () => others.size,
-    name: (sid) => others.get(sid)?.name || net.room?.state?.players?.get(sid)?.username || 'Player',
+    name: (sid) => net.room?.state?.players?.get(sid)?.username || 'Player',
     // The character of the player with this Boxity id (chat bubbles), or null.
     byUserId: (id) => (id ? [...others.values()].find((e) => e.userId === id)?.root || null : null),
     // `only`: draw just these sessions (the team in a pool); everyone when not given.
@@ -91,10 +91,12 @@ export function createRemotePlayers(scene) {
         e.userId = p.userId
         e.root.visible = !only || only.has(sid)
         if (e.pet) e.pet.visible = e.root.visible
-        if (e.name !== p.username) {
-          e.name = p.username
+        // Name tag, with the Franchise Level / title badge in gold when there is one.
+        const tagKey = `${p.username}|${p.badge || ''}`
+        if (e.name !== tagKey) {
+          e.name = tagKey
           if (e.tag) e.root.remove(e.tag)
-          e.tag = label(p.username || 'Player', 0.5, { color: '#ffffff', outline: '#0b1a3a' })
+          e.tag = label(p.badge ? `${p.badge} · ${p.username || 'Player'}` : p.username || 'Player', 0.5, { color: p.badge ? '#ffe27a' : '#ffffff', outline: '#0b1a3a' })
           e.tag.position.y = 2.5
           e.root.add(e.tag)
         }

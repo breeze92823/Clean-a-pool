@@ -16,9 +16,23 @@ export function mat(color, opts = {}) {
   let m = mats.get(key)
   if (!m) {
     m = new MeshStandardMaterial({ color, roughness: 0.7, metalness: 0, ...opts })
+    m.userData.base = color
     mats.set(key, m)
   }
   return m
+}
+
+// Repaints every cached material first made in a colour of `map` (base colour -> new colour);
+// colours left out go back to their own. Baked meshes share these materials, so this is cheap.
+export function recolorMats(map) {
+  for (const m of mats.values()) {
+    const base = m.userData.base
+    if (typeof base !== 'string') continue
+    const want = map[base] || base
+    if (want === (m.userData.shown || base)) continue
+    m.color.set(want)
+    m.userData.shown = want
+  }
 }
 
 // --- Geometry -------------------------------------------------------------------

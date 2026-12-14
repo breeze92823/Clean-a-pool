@@ -34,24 +34,29 @@ export const TOOL_GROUPS = [
 export const TOOLS = [
   { id: 'net', power: 1, group: 'net', name: 'Net', tier: 'Default', cost: null, color: '#3fc46a', desc: 'Lift floating litter into your net; empty a full net at the bin.', stats: [['Carry capacity', '25 items'], ['Per scoop', '1 item'], ['Pickup interval', '0.9 s'], ['Reach', '16–24 studs']] },
   { id: 'sponge', power: 1, group: 'sponge', name: 'Sponge', tier: 'Default', cost: null, color: '#ffc531', desc: 'Wipe grime off tiles, steps and ladders.', stats: [['Scrub per wipe', '1 stain'], ['Wipe interval', '0.6 s'], ['Scrub radius', '1.5 studs'], ['Reach', '6 studs']] },
-  { id: 'brush', power: 1.6, group: 'brush', name: 'Pool Brush', tier: 'Standard', cost: { coins: 9000 }, color: '#4fc47a', desc: 'Long-handled brush that scrubs the pool floor and walls.', stats: [['Scrub per pass', '3 stains'], ['Pass interval', '0.8 s'], ['Scrub radius', '3 studs'], ['Reach', '10 studs']] },
-  { id: 'brushXL', power: 2.2, group: 'brush', name: 'Pool Brush XL', tier: 'XL', cost: { coins: 24000 }, color: '#2fae62', desc: 'A wider head clears twice the floor every pass.', stats: [['Scrub per pass', '6 stains'], ['Pass interval', '0.9 s'], ['Scrub radius', '5 studs'], ['Reach', '12 studs']] },
-  { id: 'watergun', power: 1.8, group: 'watergun', name: 'Watergun', tier: 'Standard', cost: { coins: 12000 }, color: '#2f6fd0', desc: 'Blast stubborn dirt from range. Refill at a tap.', stats: [['Tank', '60 L'], ['Clean rate', '1 stain/s'], ['Spray range', '18 studs'], ['Refill', '3 s']] },
-  { id: 'golden', power: 2, group: 'watergun', name: 'Golden Watergun', tier: 'Golden', cost: { coins: 34000 }, color: '#ffc634', desc: '5% faster than the standard gun, and it shines.', stats: [['Tank', '75 L'], ['Clean rate', '1.05 stain/s'], ['Spray range', '20 studs'], ['Refill', '2.5 s']] },
-  { id: 'minigun', power: 2.5, group: 'watergun', name: 'Water Minigun', tier: 'Minigun', cost: { coins: 46000 }, color: '#58e0c8', desc: '25% faster cleaning from six spinning barrels.', stats: [['Tank', '120 L'], ['Clean rate', '1.25 stain/s'], ['Spray range', '22 studs'], ['Refill', '3 s']] },
-  { id: 'magnet', power: 2.2, group: 'magnet', name: 'Pool Magnet', tier: 'Magnet', cost: { coins: 44000 }, color: '#ff5a4e', desc: 'Pulls 10 items per pulse from anywhere in range.', stats: [['Items per pulse', '10'], ['Pulse interval', '2.5 s'], ['Pull range', '20 studs'], ['Carry capacity', '40 items']] },
-  { id: 'cyclone', power: 3, group: 'cyclone', name: 'Hydro Cyclone', tier: 'Default', cost: { coins: 60000 }, color: '#3a7fe0', desc: 'Vacuums the deep end clean: sucks up silt and litter together.', stats: [['Suction', '4 items/s'], ['Tank', '150 L'], ['Range', '14 studs'], ['Carry capacity', '60 items']] },
+  { id: 'brush', power: 2.1, group: 'brush', name: 'Pool Brush', tier: 'Standard', cost: { coins: 11500 }, color: '#4fc47a', desc: 'Long-handled brush that scrubs the pool floor and walls.', stats: [['Scrub per pass', '3 stains'], ['Pass interval', '0.8 s'], ['Scrub radius', '3 studs'], ['Reach', '10 studs']] },
+  { id: 'brushXL', power: 6.4, group: 'brush', name: 'Pool Brush XL', tier: 'XL', cost: { coins: 78000 }, color: '#2fae62', desc: 'A wider head clears twice the floor every pass.', stats: [['Scrub per pass', '6 stains'], ['Pass interval', '0.9 s'], ['Scrub radius', '5 studs'], ['Reach', '12 studs']] },
+  { id: 'watergun', power: 3.05, group: 'watergun', name: 'Watergun', tier: 'Standard', cost: { coins: 21500 }, color: '#2f6fd0', desc: 'Blast stubborn dirt from range. Refill at a tap.', stats: [['Tank', '60 L'], ['Clean rate', '1 stain/s'], ['Spray range', '18 studs'], ['Refill', '3 s']] },
+  { id: 'golden', power: 13.5, group: 'watergun', name: 'Golden Watergun', tier: 'Golden', cost: { coins: 285000 }, color: '#ffc634', desc: 'A gold-plated gun with a much stronger jet, and it shines.', stats: [['Tank', '75 L'], ['Clean rate', '1.05 stain/s'], ['Spray range', '20 studs'], ['Refill', '2.5 s']] },
+  { id: 'minigun', power: 28, group: 'watergun', name: 'Water Minigun', tier: 'Minigun', cost: { coins: 1030000 }, color: '#58e0c8', desc: 'Six spinning barrels shred even the toughest grime.', stats: [['Tank', '120 L'], ['Clean rate', '1.25 stain/s'], ['Spray range', '22 studs'], ['Refill', '3 s']] },
+  { id: 'magnet', power: 19.5, group: 'magnet', name: 'Pool Magnet', tier: 'Magnet', cost: { coins: 540000 }, color: '#ff5a4e', desc: 'Pulls 10 items per pulse from anywhere in range.', stats: [['Items per pulse', '10'], ['Pulse interval', '2.5 s'], ['Pull range', '20 studs'], ['Carry capacity', '40 items']] },
+  { id: 'cyclone', power: 59, group: 'cyclone', name: 'Hydro Cyclone', tier: 'Default', cost: { coins: 3700000 }, color: '#3a7fe0', desc: 'Vacuums the deep end clean: sucks up silt and litter together.', stats: [['Suction', '4 items/s'], ['Tank', '150 L'], ['Range', '14 studs'], ['Carry capacity', '60 items']] },
   // Scrubbers: a 4th hotbar slot in the pool level (one equipped). Their `power` is used only by that slot.
-  { id: 'poleBrush', power: 1.4, group: 'scrubber', name: 'Long-handle Pole Brush', tier: 'Pole', cost: { coins: 7500 }, color: '#4fc4e0', desc: 'Scrub the walls and floor right from the deck. Long reach, springy bristles.', stats: [['Scrub radius', '1.8 studs'], ['Reach', '24 studs'], ['Scrub speed', '1.4x'], ['Tough grime', '1x']] },
-  { id: 'scraper', power: 1.5, group: 'scrubber', name: 'Scraper', tier: 'Scraper', cost: { coins: 16000 }, color: '#e0a14f', desc: 'A steel blade that peels the calcium ring and mould stains off fast.', stats: [['Scrub radius', '1.1 studs'], ['Reach', '11 studs'], ['Algae', '0.5x'], ['Tough grime', '7x']] },
-  { id: 'powerScrubber', power: 2.4, group: 'scrubber', name: 'Power Scrubber', tier: 'Power', cost: { coins: 32000 }, color: '#e04f6a', desc: 'A spinning motor disc that chews through grime and flings foam everywhere.', stats: [['Scrub radius', '2.3 studs'], ['Reach', '12 studs'], ['Scrub speed', '2.4x'], ['Tough grime', '2x']] },
-  { id: 'foamCannon', power: 2.6, group: 'scrubber', name: 'Foam Cannon', tier: 'Foam', cost: { coins: 52000 }, color: '#b07dff', desc: 'Coat a patch in foam, let it soak, then one rinse sweep washes it all away.', stats: [['Foam patch', '3.6 studs'], ['Reach', '33 studs'], ['Soak time', '0.8 s'], ['Rinse', '1 sweep']] },
-  { id: 'roboCleaner', power: 1, group: 'robot', name: 'Auto Robot Cleaner', tier: 'Auto', cost: { coins: 70000 }, color: '#5fe0a8', desc: 'Crawls the drained floor on its own and slowly scrubs it. Point it at a spot to send it there.', stats: [['Scrub radius', '1.5 studs'], ['Crawl speed', '3 studs/s'], ['Works', 'on its own'], ['Floor only', 'yes']] },
+// `power` follows the exponential curve (x1.45 per tier, matching POOL_HARD_GROWTH) and prices grow
+// x1.9 per tier, so each new tool takes a little longer to earn than the last.
+  { id: 'poleBrush', power: 1.45, group: 'scrubber', name: 'Long-handle Pole Brush', tier: 'Pole', cost: { coins: 6000 }, color: '#4fc4e0', desc: 'Scrub the walls and floor right from the deck. Long reach, springy bristles.', stats: [['Scrub radius', '1.8 studs'], ['Reach', '24 studs'], ['Scrub speed', '1.4x'], ['Tough grime', '1x']] },
+  { id: 'scraper', power: 4.4, group: 'scrubber', name: 'Scraper', tier: 'Scraper', cost: { coins: 41000 }, color: '#e0a14f', desc: 'A steel blade that peels the calcium ring and mould stains off fast.', stats: [['Scrub radius', '1.1 studs'], ['Reach', '11 studs'], ['Algae', '0.5x'], ['Tough grime', '7x']] },
+  { id: 'powerScrubber', power: 9.3, group: 'scrubber', name: 'Power Scrubber', tier: 'Power', cost: { coins: 150000 }, color: '#e04f6a', desc: 'A spinning motor disc that chews through grime and flings foam everywhere.', stats: [['Scrub radius', '2.3 studs'], ['Reach', '12 studs'], ['Scrub speed', '2.4x'], ['Tough grime', '2x']] },
+  { id: 'foamCannon', power: 41, group: 'scrubber', name: 'Foam Cannon', tier: 'Foam', cost: { coins: 1950000 }, color: '#b07dff', desc: 'Coat a patch in foam, let it soak, then one rinse sweep washes it all away.', stats: [['Foam patch', '3.6 studs'], ['Reach', '33 studs'], ['Soak time', '0.8 s'], ['Rinse', '1 sweep']] },
+  // Franchise-only tools: sold once the Franchise Level reaches `franchise`.
+  { id: 'steamLance', power: 85, group: 'watergun', name: 'Steam Lance', tier: 'Steam', franchise: 1, cost: { coins: 7000000 }, color: '#ff8a5a', desc: 'Superheated steam that melts grime off in a puff. Franchise Level 1+.', stats: [['Tank', '160 L'], ['Clean rate', 'very high'], ['Spray range', '24 studs'], ['Refill', '2 s']] },
+  { id: 'ultrasonic', power: 123, group: 'brush', name: 'Ultrasonic Brush', tier: 'Sonic', franchise: 2, cost: { coins: 13500000 }, color: '#b07dff', desc: 'Vibrates grime loose with sound waves. Franchise Level 2+.', stats: [['Scrub per pass', '12 stains'], ['Pass interval', '0.5 s'], ['Scrub radius', '6 studs'], ['Reach', '12 studs']] },
+  { id: 'roboCleaner', power: 1, group: 'robot', name: 'Auto Robot Cleaner', tier: 'Auto', cost: { coins: 600000 }, color: '#5fe0a8', desc: 'Crawls the drained floor on its own and slowly scrubs it. Point it at a spot to send it there.', stats: [['Scrub radius', '1.5 studs'], ['Crawl speed', '3 studs/s'], ['Works', 'on its own'], ['Floor only', 'yes']] },
 ]
 export const DEFAULT_GEAR = { net: 'net', sponge: 'sponge' }
 
 // The Starter Pack offer: a one-time bundle.
-export const STARTER_PACK = { id: 'starter', name: 'Starter Pack', desc: '+25 Wins, the Pool Brush and a Skimmer Ray robot', cost: { coins: 2500 }, color: '#39d98a', grant: { wins: 25, tool: 'brush', pet: 'skimmer' } }
+export const STARTER_PACK = { id: 'starter', name: 'Starter Pack', desc: '+25 Wins, the Pool Brush and a Skimmer Ray robot', cost: { coins: 4000 }, color: '#39d98a', grant: { wins: 25, tool: 'brush', pet: 'skimmer' } }
 // The four rotating "LIMITED" offers in the top bar (STARTER_PACK + TOOLS ids).
 export const OFFERS = ['starter', 'magnet', 'minigun', 'golden']
 export const OFFER_CYCLE = 4 * 60 // s; the countdown restarts when it ends
@@ -90,6 +95,9 @@ export const WIN_PACKS = [
   { id: 'mega', name: 'Mega Pack', wins: 105, coins: 19000, size: 4 },
   { id: 'splash', name: 'Make a Splash', wins: 140, coins: 25000, size: 5, wide: true },
 ]
+// At most `perDay` Wins packs a day (UTC); each one bought today costs `rise` times the one before,
+// so Coins can't flood the Wins economy.
+export const WIN_PACK_LIMIT = { perDay: 3, rise: 1.25 }
 // The three quick packs beside the Upgrades panel.
 export const QUICK_PACKS = [
   { id: 'pocket', label: 'SMALL' },
@@ -97,16 +105,17 @@ export const QUICK_PACKS = [
   { id: 'splash', label: 'LARGE' },
 ]
 
-// --- Gamepasses (permanent, bought with Coins) --------------------------------------------------------------
+// --- Gamepasses (permanent, bought with Coins; kept through a Franchise Expansion) ------------------------
+// Coin bonuses ADD to each other (rules.js coinMult): 1 + 2x Coins (+100%) + Plus (+50%) + upgrades + ...
 export const GAMEPASSES = [
-  { id: 'x2coins', name: '2x Coins', badge: '2x', desc: 'Double base Coins for your own cleanup work.', coins: 2500, icon: 'coin' },
-  { id: 'proTools', name: 'Pro Tools', badge: '+25%', desc: 'Clean a 25% larger area with unlocked tools.', coins: 8000, icon: 'inventory' },
-  { id: 'x2capacity', name: '2x Capacity', badge: '2x', desc: 'Double storage, endurance and tank capacity.', coins: 12500, icon: 'cart' },
-  { id: 'water', name: 'Unlimited Water', badge: '∞', desc: 'Use any unlocked washer without running out of water.', coins: 12500, icon: 'water' },
-  { id: 'bag', name: 'Unlimited Capacity', badge: '∞', desc: 'Carry unlimited litter, snow and ice. Unload at a bin to earn Coins.', coins: 21000, icon: 'bag' },
-  { id: 'plus', name: 'Pool Plus', badge: 'x2', desc: 'x2.0 Coins on everything, a gold name tag and a daily bonus spin.', coins: 60000, icon: 'plus' },
+  { id: 'x2coins', name: '2x Coins', badge: '+100%', desc: '+100% Coins from your own cleanup work.', coins: 25000, icon: 'coin' },
+  { id: 'proTools', name: 'Pro Tools', badge: '+25%', desc: 'Clean a 25% larger area with unlocked tools.', coins: 40000, icon: 'inventory' },
+  { id: 'x2capacity', name: '2x Capacity', badge: '2x', desc: 'Double storage, endurance and tank capacity.', coins: 30000, icon: 'cart' },
+  { id: 'water', name: 'Unlimited Water', badge: '∞', desc: 'Use any unlocked washer without running out of water.', coins: 30000, icon: 'water' },
+  { id: 'bag', name: 'Unlimited Capacity', badge: '∞', desc: 'Carry unlimited litter, snow and ice. Unload at a bin to earn Coins.', coins: 60000, icon: 'bag' },
+  { id: 'plus', name: 'Pool Plus', badge: '+50%', desc: '+50% Coins on everything, a gold name tag and a daily bonus spin.', coins: 250000, icon: 'plus' },
 ]
-export const PLUS = { mult: 2 }
+export const PLUS = { bonus: 0.5 }
 
 // --- Free reward chest + Poolside Spin ----------------------------------------------------------------------
 export const CHEST = { cooldown: 10 * 60, coins: [600, 1200] }
@@ -115,6 +124,7 @@ export const CHEST = { cooldown: 10 * 60, coins: [600, 1200] }
 export const WHEEL = {
   cooldown: 15 * 60, // a free spin every 15 minutes (server clock online)
   cap: 5,
+  pity: 50, // bad-luck protection: the jackpot (Bubble Bit) is guaranteed by this spin
   prizes: [
     { id: 'spins8', label: '+8 spins', kind: 'spins', amount: 8, weight: 2, color: '#8fe3f5', icon: 'ticket' },
     { id: 'bubbleBit', label: 'Bubble Bit', kind: 'pet', pet: 'bubble', weight: 2, color: '#d6a8f5', icon: 'robot', jackpot: true },
@@ -147,31 +157,106 @@ export const CLASSES = [
   { id: 'allRounder', name: 'All-Rounder', desc: 'All six class bonuses at once', weight: 1, colors: ['#d1a12a', '#9a6f14'], bonus: { capacity: 0.12, coins: 0.08, area: 0.12, tank: 0.15, speed: 0.1, wins: 0.15 } },
 ]
 export const CLASS_SPIN = { coins: 2500 } // one roll (the first is free)
+// Bad-luck protection: the rarest class is guaranteed by this roll (counted since the last one).
+export const CLASS_PITY = 60
+
+// --- Franchise Expansion (rebirth) -------------------------------------------------------------
+// Once the last pool of the chain is finished, the player may expand: Coins, tools and pool unlocks
+// reset; Wins, upgrades, robots, gamepasses, the pass, Mastery, the collection, titles and cosmetics
+// stay. Each level adds `coins` (to the Coin bonus) and `power` (x cleaning power), and every pool's
+// grime gets `hard` times tougher. The price grows x`growth` per level.
+export const FRANCHISE = { base: 1500000, growth: 3, coins: 0.25, power: 0.1, hard: 1.35 }
+// Name-tag titles (state.titles = earned, state.title = shown). Pool Mastery titles are
+// 'master:<pool id>' (named after the pool); seasonal pass titles are 'season:<n>'.
+export const TITLES = {
+  franchise1: 'Franchise Owner',
+  franchise2: 'Pool Mogul',
+  franchise3: 'Splash Tycoon',
+  franchise4: 'Aqua Baron',
+  franchise5: 'Pool Legend',
+  grimeSlayer: 'Grime Slayer',
+  duckWhisperer: 'Duck Whisperer',
+}
+export function titleText(id, locations) {
+  if (!id) return ''
+  if (TITLES[id]) return TITLES[id]
+  if (id.startsWith('master:')) return `${locations.find((l) => l.id === id.slice(7))?.name.replace(/ Pool$/, '') || 'Pool'} Master`
+  if (id.startsWith('season:')) return `Season ${id.slice(7)} Star`
+  return ''
+}
+
+// Districts: the plaza's look per Franchise Level (the last one repeats). See lobby/district.js.
+export const DISTRICTS = [
+  { id: 'winter', name: 'Snowy City' },
+  { id: 'summer', name: 'Sunny Boardwalk' },
+]
+export const districtFor = (level) => DISTRICTS[Math.min(DISTRICTS.length - 1, level || 0)]
 
 // --- Party pads / pool locations -----------------------------------------------
-// In order: each pool unlocks free by finishing the one before it, or early with Coins (permanent).
-// Ids must match the server's PARTY_LOCATIONS (backend src/constants.ts).
+// In order: each pool opens once the one before it has 3 Mastery stars (or was finished 3 times), or
+// early with Coins (permanent). Ids must match the server's PARTY_LOCATIONS (backend src/constants.ts).
 // The pool level's look/size/grime per id is level/data.js VARIANTS (same ids).
-// event = a seasonal pool outside the chain: open (free) only while its months run (0-based, local clock).
+// event = a seasonal pool outside the chain: open (free) only while its months run (0-based, local clock);
+// it plays at the tier of the best pool the player has finished.
+// The exponential curve: pool tier i pays POOL_PAY_GROWTH^i and its grime is POOL_HARD_GROWTH^i as tough
+// (Recommended Power); tool power grows like the grime, tool prices faster (x1.9) than the pay.
+export const POOL_PAY_GROWTH = 1.55
+export const POOL_HARD_GROWTH = 1.45
+const BASE_REWARD = 900
+const r50 = (n) => Math.round(n / 50) * 50
+const payAt = (i) => r50(BASE_REWARD * Math.pow(POOL_PAY_GROWTH, i))
 export const LOCATIONS = [
-  { id: 'backyard', name: 'Backyard Pool', unlockPrice: 0, colors: ['#5ad0ff', '#7cd67a'], reward: 900 },
-  { id: 'kiddie', name: 'Kiddie Splash Pool', unlockPrice: 6000, colors: ['#ffe066', '#ff8ac2'], reward: 1300 },
-  { id: 'bathhouse', name: 'Palm Bathhouse', unlockPrice: 12000, colors: ['#ffcf7a', '#3fb5a8'], reward: 2200 },
-  { id: 'hottub', name: 'Rooftop Hot Tub', unlockPrice: 18000, colors: ['#ff9a5a', '#7a4fd8'], reward: 2600 },
-  { id: 'hotel', name: 'Grand Hotel Pool', unlockPrice: 22000, colors: ['#f2d38a', '#2a9ec9'], reward: 3200 },
-  { id: 'championship', name: 'Championship Pool', unlockPrice: 26000, colors: ['#8fd6ff', '#2f6fd0'], reward: 3800 },
-  { id: 'olympic', name: 'Olympic Arena', unlockPrice: 36000, colors: ['#ffffff', '#1e64d6'], reward: 4800 },
-  { id: 'aquapark', name: 'Grand Aquapark', unlockPrice: 48000, colors: ['#ff7ab8', '#3d8cff'], reward: 5200 },
-  { id: 'manor', name: 'Abandoned Manor', unlockPrice: 65000, colors: ['#6a5a8a', '#2a3a2a'], reward: 7000 },
-  { id: 'frozen', name: 'Frozen Winter Pool', unlockPrice: 0, colors: ['#d8f4ff', '#6fa8ff'], reward: 4000, event: { name: 'Winter Event', months: [11, 0, 1] } },
-  { id: 'autumn', name: 'Autumn Leaves Pool', unlockPrice: 0, colors: ['#ffb347', '#c2401c'], reward: 4000, event: { name: 'Autumn Event', months: [8, 9, 10] } },
-]
+  { id: 'backyard', name: 'Backyard Pool', colors: ['#5ad0ff', '#7cd67a'] },
+  { id: 'kiddie', name: 'Kiddie Splash Pool', colors: ['#ffe066', '#ff8ac2'] },
+  { id: 'bathhouse', name: 'Palm Bathhouse', colors: ['#ffcf7a', '#3fb5a8'] },
+  { id: 'hottub', name: 'Rooftop Hot Tub', colors: ['#ff9a5a', '#7a4fd8'] },
+  { id: 'hotel', name: 'Grand Hotel Pool', colors: ['#f2d38a', '#2a9ec9'] },
+  { id: 'championship', name: 'Championship Pool', colors: ['#8fd6ff', '#2f6fd0'] },
+  { id: 'olympic', name: 'Olympic Arena', colors: ['#ffffff', '#1e64d6'] },
+  { id: 'aquapark', name: 'Grand Aquapark', colors: ['#ff7ab8', '#3d8cff'] },
+  { id: 'manor', name: 'Abandoned Manor', colors: ['#6a5a8a', '#2a3a2a'] },
+  { id: 'frozen', name: 'Frozen Winter Pool', colors: ['#d8f4ff', '#6fa8ff'], event: { name: 'Winter Event', months: [11, 0, 1] } },
+  { id: 'autumn', name: 'Autumn Leaves Pool', colors: ['#ffb347', '#c2401c'], event: { name: 'Autumn Event', months: [8, 9, 10] } },
+].map((l, i) => (l.event ? { ...l, tier: null, reward: payAt(0), unlockPrice: 0, hard: 1 } : { ...l, tier: i, reward: payAt(i), unlockPrice: i ? r50(payAt(i) * 5) : 0, hard: Math.round(Math.pow(POOL_HARD_GROWTH, i) * 100) / 100 }))
+// Pay and Recommended Power at a pool tier (event pools borrow the player's best tier).
+export const rewardAt = payAt
+export const hardAt = (i) => Math.round(Math.pow(POOL_HARD_GROWTH, i) * 100) / 100
 // Seasonal pool running right now? (non-event pools: always true)
 export const eventLive = (loc, date = new Date()) => !loc?.event || loc.event.months.includes(date.getMonth())
 // The ordered unlock chain (events excluded).
 export const CHAIN = LOCATIONS.filter((l) => !l.event)
+// --- Contracts (difficulty), picked by the party host at the pad --------------------------------------
+// pay multiplies every Coin of the job, hard the grime toughness. timer: the job must be finished within
+// par x timer to keep the contract's pay (else it pays like Normal). hazards: every pool hazard is on.
+// needs: 'done' = finished that pool once, 'stars3' = 3 Mastery stars on it, 'franchise' = after the
+// first Franchise Expansion and an Expert win there. Ids match the server's PARTY_CONTRACTS.
+export const CONTRACTS = [
+  { id: 'normal', name: 'Normal', pay: 1, hard: 1, color: '#3fc46a', desc: 'The standard job.' },
+  { id: 'hard', name: 'Hard', pay: 1.6, hard: 1.5, color: '#f2a81d', desc: 'Grime x1.5 tougher. Pays x1.6.', needs: 'done' },
+  { id: 'expert', name: 'Expert', pay: 2.5, hard: 2.2, timer: 1.5, color: '#e0503a', desc: 'Grime x2.2, beat 1.5x par to keep x2.5 pay.', needs: 'stars3' },
+  { id: 'nightmare', name: 'Nightmare', pay: 4, hard: 3, timer: 1.5, hazards: true, color: '#8f3fd0', desc: 'Grime x3, every hazard, beat 1.5x par for x4 pay.', needs: 'franchise' },
+]
+export const contractById = (id) => CONTRACTS.find((c) => c.id === id) || CONTRACTS[0]
+
+// --- Pool Mastery: 10 stars per pool, each a goal met once. Rewards at 5 and 10 (x the pool tier + 1).
+export const MASTERY = [
+  { id: 'clear', name: 'Finish it' },
+  { id: 'two', name: 'Finish with 2 stars' },
+  { id: 'three', name: 'Finish with 3 stars' },
+  { id: 'treasure', name: 'Find every treasure in one run' },
+  { id: 'fast', name: 'Finish under 75% of par' },
+  { id: 'runs5', name: 'Finish it 5 times' },
+  { id: 'hard', name: 'Win a Hard contract' },
+  { id: 'expert', name: 'Win an Expert contract in time' },
+  { id: 'runs15', name: 'Finish it 15 times' },
+  { id: 'nightmare', name: 'Win a Nightmare contract in time' },
+]
+export const MASTERY_REWARDS = { 5: { wins: 10 }, 10: { wins: 30, title: true } }
+
 // Party pads. Timings mirror the server (PARTY_* in backend src/constants.ts) for offline play.
 export const PARTY = { sizeMax: 4, setup: 60, countdown: 15, full: 5, depart: 5, awayTime: 20 }
+// The Daily Pool: its bonus (x the pay growth of your best pool tier) is paid on the first Daily
+// Pool finished each day; later runs pay like the Backyard.
 export const DAILY_POOL = { countdown: 8, reward: 1500, xp: 120 }
 
 // --- Poolside Pass: 50 tiers of 300 XP, a free and a premium track -------------------------------------------------
@@ -196,19 +281,84 @@ function passTiers() {
 export const PASS = {
   xpPerTier: 300,
   tiers: passTiers(),
-  premium: { coins: 4600 },
-  nextTier: { coins: 2000 }, // buys one tier's worth of XP
+  premium: { coins: 15000 }, // per season
+  nextTier: { coins: 2000 }, // buys one tier's worth of XP (x the pay growth of your best pool tier)
+}
+// Seasons: the pass resets every SEASON.days (XP, claims, premium) with a new theme. Each season's
+// premium track adds its theme's tool skin (tier 10) and suds trail (tier 30); finishing the free
+// track (tier 50) earns the season's title. Season 1 starts on SEASON.start (UTC).
+export const SEASON = { days: 28, start: Date.UTC(2026, 11, 7) }
+export const SEASON_THEMES = [
+  { name: 'Splash Season', skin: 'skin:sunset', trail: 'trail:bubbles' },
+  { name: 'Frost Season', skin: 'skin:frost', trail: 'trail:snow' },
+  { name: 'Neon Nights', skin: 'skin:neonwave', trail: 'trail:neon' },
+]
+const SEASON_MS = SEASON.days * 86_400_000
+export const seasonOf = (ms) => Math.max(1, Math.floor((ms - SEASON.start) / SEASON_MS) + 1)
+export const seasonTheme = (n) => SEASON_THEMES[(Math.max(1, n) - 1) % SEASON_THEMES.length]
+export const seasonEndsAt = (n) => SEASON.start + Math.max(1, n) * SEASON_MS
+// A tier's reward this season (the season's cosmetics and title on top of PASS.tiers).
+export function seasonReward(n, tier, track) {
+  const r = { ...PASS.tiers[tier][track] }
+  const th = seasonTheme(n)
+  if (track === 'prem' && tier === 9) r.cosmetic = th.skin
+  if (track === 'prem' && tier === 29) r.cosmetic = th.trail
+  if (track === 'free' && tier === 49) r.title = 'season:' + n
+  return r
 }
 
-// --- Daily tasks + achievements ----------------------------------------------------
-// `stat` is the counter in state.stats that drives progress.
-export const DAILY_TASKS = [
-  { id: 'chest', name: 'Claim the free reward', stat: 'chests', goal: 1, coins: 400, xp: 60 },
-  { id: 'spin', name: 'Spin the wheel', stat: 'spins', goal: 1, coins: 400, xp: 60 },
-  { id: 'walk', name: 'Walk 400 m around the plaza', stat: 'walked', goal: 400, coins: 600, xp: 90 },
-  { id: 'party', name: 'Head out on a party job', stat: 'parties', goal: 1, coins: 900, xp: 120 },
-  { id: 'shops', name: 'Visit 3 stalls', stat: 'visits', goal: 3, coins: 500, xp: 70 },
+// --- Cosmetics (Coins or Wins only; `season` ones come from the pass) -----------------------------------
+// kind: skin (tints your tools in the pool), trail (scrub suds colours), truck (your truck's paint),
+// cheer (the finish celebration). One of each kind is equipped (state.look).
+export const COSMETICS = [
+  { id: 'skin:gold', kind: 'skin', name: 'Gold Tools', color: '#ffc634', cost: { coins: 250000 } },
+  { id: 'skin:ice', kind: 'skin', name: 'Ice Tools', color: '#9fe8ff', cost: { wins: 150 } },
+  { id: 'skin:neon', kind: 'skin', name: 'Neon Tools', color: '#ff4fd8', glow: true, cost: { coins: 1500000 } },
+  { id: 'skin:sunset', kind: 'skin', name: 'Sunset Tools', color: '#ff8a5a', season: true },
+  { id: 'skin:frost', kind: 'skin', name: 'Frost Tools', color: '#bfe6ff', glow: true, season: true },
+  { id: 'skin:neonwave', kind: 'skin', name: 'Neon Wave Tools', color: '#4dfff0', glow: true, season: true },
+  { id: 'trail:gold', kind: 'trail', name: 'Gold Suds', colors: ['#ffd84a', '#fff2a8'], cost: { wins: 120 } },
+  { id: 'trail:rainbow', kind: 'trail', name: 'Rainbow Suds', colors: ['#ff4d6d', '#ffd84a', '#4dd8ff', '#7dff8a', '#c77dff'], cost: { coins: 400000 } },
+  { id: 'trail:bubbles', kind: 'trail', name: 'Bubblegum Suds', colors: ['#ff9bd2', '#ffd1ec'], season: true },
+  { id: 'trail:snow', kind: 'trail', name: 'Snowflake Suds', colors: ['#e3f7ff', '#9fd8ff'], season: true },
+  { id: 'trail:neon', kind: 'trail', name: 'Neon Suds', colors: ['#4dfff0', '#ff4fd8'], season: true },
+  { id: 'truck:red', kind: 'truck', name: 'Fire Red Truck', color: '#e8362e', cost: { coins: 60000 } },
+  { id: 'truck:pink', kind: 'truck', name: 'Flamingo Truck', color: '#ff7ab8', cost: { wins: 80 } },
+  { id: 'truck:black', kind: 'truck', name: 'Midnight Truck', color: '#262a3a', cost: { coins: 300000 } },
+  { id: 'cheer:confetti', kind: 'cheer', name: 'Mega Confetti', cost: { wins: 60 } },
+  { id: 'cheer:fireworks', kind: 'cheer', name: 'Fireworks Finish', cost: { coins: 200000 } },
 ]
+export const COSMETIC_KINDS = [
+  ['skin', 'TOOL SKINS'],
+  ['trail', 'SCRUB TRAILS'],
+  ['truck', 'TRUCK PAINT'],
+  ['cheer', 'CELEBRATIONS'],
+]
+
+// --- Daily tasks + achievements ----------------------------------------------------
+// The daily task POOL: DAILY_TASK_COUNT of them are picked each UTC day (the same for everyone, by
+// the date), and DAILY_REROLL.free of the day's unfinished tasks can be swapped for free (then for
+// Coins). `stat` is the counter in state.stats that drives progress; `coins` grow with the player's
+// best pool tier (like the pool pay). `needs`: 'hard' = only offered once Hard contracts exist.
+export const DAILY_TASKS = [
+  { id: 'chest', name: 'Claim 2 free rewards', stat: 'chests', goal: 2, coins: 500, xp: 70 },
+  { id: 'spin', name: 'Spin the wheel 3 times', stat: 'spins', goal: 3, coins: 500, xp: 70 },
+  { id: 'jobs', name: 'Finish 3 pool jobs', stat: 'restores', goal: 3, coins: 1100, xp: 140 },
+  { id: 'three', name: 'Get 3 stars on 2 jobs', stat: 'threeStars', goal: 2, coins: 1400, xp: 170 },
+  { id: 'speed', name: 'Beat the par time twice', stat: 'speedStars', goal: 2, coins: 1000, xp: 130 },
+  { id: 'streak', name: 'Reach a x3 streak in 2 jobs', stat: 'streakStars', goal: 2, coins: 900, xp: 120 },
+  { id: 'stains', name: 'Break 25 mould stains', stat: 'stains', goal: 25, coins: 800, xp: 110 },
+  { id: 'litter', name: 'Net 200 pieces of litter', stat: 'litter', goal: 200, coins: 800, xp: 110 },
+  { id: 'treasure', name: 'Find 4 hidden treasures', stat: 'treasures', goal: 4, coins: 900, xp: 120 },
+  { id: 'mural', name: 'Uncover 2 floor murals', stat: 'murals', goal: 2, coins: 900, xp: 120 },
+  { id: 'sections', name: 'Scrub 300 sections clean', stat: 'sections', goal: 300, coins: 1000, xp: 130 },
+  { id: 'coop', name: 'Finish a job with a partner', stat: 'coopJobs', goal: 1, coins: 1200, xp: 150 },
+  { id: 'hard', name: 'Finish a Hard (or harder) contract', stat: 'hardJobs', goal: 1, coins: 1400, xp: 170, needs: 'hard' },
+  { id: 'party', name: 'Head out on 3 jobs', stat: 'parties', goal: 3, coins: 700, xp: 100 },
+  { id: 'daily', name: 'Clean the Daily Pool', stat: 'dailyPools', goal: 1, coins: 700, xp: 100 },
+]
+export const DAILY_TASK_COUNT = 3
+export const DAILY_REROLL = { free: 1, coins: 2500 } // after the free one: Coins (x pool pay growth)
 export const ACHIEVEMENTS = [
   { id: 'walk1k', name: 'Plaza Explorer', desc: 'Walk 1 km', stat: 'walked', goal: 1000, coins: 1500 },
   { id: 'spender', name: 'Big Spender', desc: 'Spend 25,000 Coins', stat: 'spent', goal: 25000, coins: 3000 },

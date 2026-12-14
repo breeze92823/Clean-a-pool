@@ -830,9 +830,9 @@ totalEmissiveRadiance += vec3(0.85, 1.0, 0.95) * band * 0.8;`,
       else U.uHi.value.set(cell.col, cell.row, k)
     },
     // New job: fresh grime + mural for this location.
-    reset({ grime: g = 1, stains = 8, seed = 1, mural = 0 } = {}) {
+    reset({ grime: g = 1, stains = 8, seed = 1, mural = 0, ...more } = {}) {
       setMural(mural)
-      grime.reset({ grime: g, stains, seed })
+      grime.reset({ grime: g, stains, seed, ...more })
       WU.uClean.value = 0
       lightsK = lightsTarget = 0
       for (const m of lightMats) m.emissiveIntensity = 0.05

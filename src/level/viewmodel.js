@@ -367,6 +367,12 @@ export function createViewmodel(camera) {
     },
     // Rinse-water colour of the carried bucket (0 clean .. 1 filthy).
     bucketWater: bucket.userData.water.material,
+    // Materials a tool-skin cosmetic must leave alone (animated here, or the bucket).
+    noSkin: (() => {
+      const set = new Set([spYellow, spGreen, foamMat, netMat, rcLed.material])
+      bucket.traverse((o) => o.material && set.add(o.material))
+      return set
+    })(),
     // World position of the sponge's scrubbing face (drips, foam).
     spongeWorld(out) {
       return spBody.localToWorld(out.set(0, -0.03, 0))
