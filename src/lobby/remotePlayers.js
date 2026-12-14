@@ -1,11 +1,13 @@
 // Other real players in the room (server roster `players`): a character each, eased toward the
 // pose they send ~10x/s, walking/idle animation from their speed, a name tag, their pet, and
-// their Bloxity look when they sent one (`avatar` JSON { equipped, proportions, skin }).
+// their Bloxity look when they sent one (`avatar` JSON { equipped, proportions, skin }). In a pool
+// job `act` adds the tool they hold and what they are doing with it (avatar/held.js).
 import { Group } from 'three'
 import { label } from '../propkit.js'
 import { makeAnimator, disposeAnimator } from '../avatar/animator.js'
 import { buildDefaultCharacter } from '../avatar/character.js'
 import { createEmotePlayer } from '../avatar/emotes.js'
+import { createHeld } from '../avatar/held.js'
 import { buildLook, disposeLook } from '../avatar/look.js'
 import * as bloxity from '../bloxity.js'
 import { net } from '../net.js'
@@ -18,7 +20,7 @@ export function createRemotePlayers(scene) {
   function make(sid, p) {
     const root = new Group()
     root.position.set(p.x, p.y, p.z)
-    const e = { root, model: null, anim: null, tag: null, name: '', avatar: null, userId: '', emoteKey: '', emote: createEmotePlayer(), petId: '', pet: null, yaw: p.yaw, speed: 0, gen: 0 }
+    const e = { root, model: null, anim: null, tag: null, name: '', avatar: null, userId: '', emoteKey: '', emote: createEmotePlayer(), petId: '', pet: null, yaw: p.yaw, speed: 0, gen: 0, held: createHeld(root) }
     setModel(e, buildDefaultCharacter())
     scene.add(root)
     others.set(sid, e)
@@ -114,7 +116,11 @@ export function createRemotePlayers(scene) {
         e.yaw += d * k
         e.root.rotation.y = e.yaw
         e.speed += (p.speed - e.speed) * k
-        e.anim?.update(dt, { grounded: p.y < 0.4, speed: e.speed, verticalVelocity: 0, turn: 0 })
+        // A pool has floors above and below the street (truck bed, basin): there only a change of
+        // height reads as airborne.
+        const grounded = only ? Math.abs(p.y - r.y) < 0.3 : p.y < 0.4
+        e.held.update(dt, p.act || '')
+        e.anim?.update(dt, { grounded, speed: e.speed, verticalVelocity: 0, turn: 0 }, e.held.overlay)
         if (e.emoteKey !== p.emote) {
           e.emoteKey = p.emote
           const [id, at] = (p.emote || '').split(':')
@@ -122,6 +128,7 @@ export function createRemotePlayers(scene) {
           else e.emote.stop()
         }
         e.emote.update()
+        e.held.place(e.model)
         const petId = p.pet || '' // equipped robot
         if (petId !== e.petId) {
           e.petId = petId

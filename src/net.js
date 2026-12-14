@@ -144,11 +144,12 @@ function schedule() {
 
 // Presence, throttled to ~10/s by the caller's frame loop.
 let lastPose = 0
-export function sendPose(x, y, z, yaw, speed) {
+// `act`: the tool held and what is being done with it in a pool job (level `action`, "" outside).
+export function sendPose(x, y, z, yaw, speed, act = '') {
   const t = performance.now()
   if (!online() || t - lastPose < 100) return
   lastPose = t
-  send('pose', { x, y, z, yaw, speed })
+  send('pose', { x, y, z, yaw, speed, act })
 }
 
 // Tells the room who we are again after a sign-in/out.

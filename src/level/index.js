@@ -16,7 +16,7 @@ import { isLocked } from '../input.js'
 import { lockMode, setMode } from '../modes.js'
 import { addFixed, RAPIER, world } from '../physics.js'
 import { player, resetPlayer } from '../player.js'
-import { syncYawToPlayer } from '../camera.js'
+import { getPitch, syncYawToPlayer } from '../camera.js'
 import { COARSE_POINTER, PHYSICS, TIME_OF_DAY } from '../config.js'
 import { label } from '../propkit.js'
 import { ambience, hum, loop as soundLoop, scrubSound, toolScrub, setPoolIntensity, setSpace, setTrack, sfx } from '../lobby/audio.js'
@@ -41,6 +41,9 @@ import { createPool, MURALS, muralIndex, muralThumb } from './pool.js'
 import { createTrash } from './trash.js'
 import { createViewmodel } from './viewmodel.js'
 import { createIntro } from './intro.js'
+
+// Interactions the others see acted out, and for how long after they finish (s).
+const GESTURES = { empty: 0.9, rinse: 0.6, refill: 0.4, pick: 0.4, valve: 1 }
 import { createCoop, seedFor, STAMP_LEN } from './coop.js'
 import { city, onCity, rankOf, reportJob } from '../lobby/cityboard.js'
 
@@ -608,7 +611,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       phase: 'trash', tut: S.state.tutorialDone ? -1 : 0, netItems: 0, collected: 0, sponge: 0, water: 1, time: 0, clock: false, earned: 0, coinAcc: 0,
       carrying: false, rinsed: 0, rented: {}, slot: -1, sectionsDone: 0, fullWarned: false, refillT: 0, drainT: 0, scanT: 0, scanShow: 0, hiCell: null,
       streakT: 0, streakGap: 9, tier: 0, maxTier: 0, clearIdx: 0, foam: 0, contact: false, tough: false, lastOk: false, aimSpeed: 0, bucketDirt: 0, wring: 0,
-      punch: 0, stainsBroken: 0, found: [], muralDone: false, toughTip: false, hiT: 0, cineT: -1, li, stars: 0, variant, hard, contract, limit, lateWarned: false, crustTip: false,
+      punch: 0, stainsBroken: 0, gesture: '', gestureT: 0, using: false, found: [], muralDone: false, toughTip: false, hiT: 0, cineT: -1, li, stars: 0, variant, hard, contract, limit, lateWarned: false, crustTip: false,
     })
     // Special dirt + hazards for this pool tier / contract.
     hazards ||= createHazards({
@@ -883,6 +886,12 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
         bot.position.set(POOL.x0 + 1, waterY(), POOL.z0 + 1)
       }
     }
+  }
+
+  // What the others see us doing for a moment (avatar/held.js).
+  function gesture(id, seconds) {
+    G.gesture = id
+    G.gestureT = seconds
   }
 
   function emptyNet() {
@@ -2043,6 +2052,8 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     const tool = toolId()
     let out = { target: null }
     const use = using && !busy && G.cineT < 0
+    G.using = use
+    G.gestureT -= dt
     if (tool === 'net') out = useNet(dt, t, use)
     else if (tool === 'sponge') out = useSponge(dt, t, use)
     else if (tool === 'gun') out = useGun(dt, t, use)
@@ -2128,6 +2139,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       }
       G.holdT += dt
       progress = heldCard.time ? Math.min(1, G.holdT / heldCard.time) : 1
+      if (GESTURES[heldCard.id]) gesture(heldCard.id, 0.15)
       if (heldCard.id === 'rinse') {
         // Wring the sponge out: a dirty stream pours into the bucket.
         const bp = G.carrying ? local(v2).add(vq.set(0, 0.9, 0)) : vq.copy(bucket.position).add(v2.set(0, 0.8, 0))
@@ -2142,6 +2154,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
         latch = true
         G.holdT = 0
         cardState.id = null
+        if (GESTURES[heldCard.id]) gesture(heldCard.id, GESTURES[heldCard.id])
         act(heldCard)
         cards = nearInteract(pp)
       }
@@ -2280,6 +2293,12 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     },
     debug: () => ({ G, pool, trash, treasures, leaves, robo, patches }),
     cutscene: intro,
+    // "tool|gesture|pitch|carry", sent with our pose so the others can act it out.
+    get action() {
+      if (!active || G.phase === 'done' || intro.playing) return ''
+      const what = G.gestureT > 0 ? G.gesture : G.using && toolId() ? 'use' : ''
+      return `${toolId() || ''}|${what}|${Math.round(getPitch() / (Math.PI / 18)) * 10}|${G.carrying ? 1 : 0}`
+    },
     get results() {
       return active && G.phase === 'done'
     },

@@ -205,7 +205,7 @@ renderer.setAnimationLoop(() => {
   const p = player.renderPosition
   playerGroup.position.set(p.x, p.y, p.z)
   playerGroup.rotation.y = player.facing
-  sendPose(p.x, p.y, p.z, player.facing, Math.hypot(player.velocity.x, player.velocity.z))
+  sendPose(p.x, p.y, p.z, player.facing, Math.hypot(player.velocity.x, player.velocity.z), level.action)
   animator?.update(dt, {
     grounded: player.grounded,
     speed: Math.hypot(player.velocity.x, player.velocity.z),

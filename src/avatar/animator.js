@@ -36,6 +36,7 @@ class PlayerAnimator {
     this.from = new PoseBuffer()
     this.output = new PoseBuffer()
     this.scratch = new PoseBuffer()
+    this.overlaid = new PoseBuffer()
     this.state = 'idle'
     this.stateTime = 0
     this.blendTime = 0
@@ -53,13 +54,18 @@ class PlayerAnimator {
   }
 
   // input: { grounded, speed, verticalVelocity, turn (-1..1) }
-  update(dt, input) {
+  // overlay(pose): changes drawn over the locomotion (held.js), never fed back into the blends.
+  update(dt, input, overlay) {
     if (!(dt > 0)) return
     this.stateTime += dt
     this.resolveState(dt, input)
     this.writePose(dt, input)
     this.blend(dt)
-    this.rig.applyPose(this.output)
+    if (overlay) {
+      this.overlaid.copyFrom(this.output)
+      overlay(this.overlaid)
+      this.rig.applyPose(this.overlaid)
+    } else this.rig.applyPose(this.output)
     this.applyVisual(dt, input)
   }
 
