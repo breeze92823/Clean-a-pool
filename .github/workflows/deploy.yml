@@ -52,6 +52,11 @@ jobs:
         # VITE_DEV_MODE is deliberately unset so deployed builds use the real Bloxity SDK/CDN.
         # No server URL: built games always reach Clean-a-pool-backend through the
         # Bloxity matchmaker (Legion.SDK.net.resolveEndpoint in src/bloxity.js).
+        # GameAnalytics (src/analytics.js): main uses the live game's keys, everything else the
+        # dev game's. Missing secrets just leave analytics off; prod never falls back to dev keys.
+        env:
+          VITE_GA_GAME_KEY: ${{ github.ref_name == 'main' && secrets.GA_GAME_KEY || github.ref_name != 'main' && secrets.GA_DEV_GAME_KEY || '' }}
+          VITE_GA_SECRET_KEY: ${{ github.ref_name == 'main' && secrets.GA_SECRET_KEY || github.ref_name != 'main' && secrets.GA_DEV_SECRET_KEY || '' }}
         run: |
           if [ "${{ steps.channel.outputs.channel }}" = "prod" ]; then
             npm run build
