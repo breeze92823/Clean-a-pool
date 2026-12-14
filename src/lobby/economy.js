@@ -1,7 +1,7 @@
 // The lobby systems the game server owns: the Poolside Spin (spin count, free-spin clock, prize
 // roll), the Daily Rewards calendar (server UTC clock, claims, Skip Rewards) and the class roll.
 // With a persistent server every call goes to it (backend WorldRoom: spin / buySpins / claimDaily /
-// dailySkip / classRoll) and the result comes back; offline the same rules run locally on the save
+// dailySkip / classRoll) and the result comes back; offline the same rules run locally in memory
 // (`state.offline`), so the lobby works either way. The client pays (Coins) and grants the prizes.
 import * as bloxity from '../bloxity.js'
 import { net, on as onNet, online, send, serverNow } from '../net.js'
@@ -14,8 +14,8 @@ const listeners = new Set()
 const emit = () => listeners.forEach((fn) => fn())
 
 // The server owns the spin count and the calendar only when it can keep them past this connection
-// (signed in + database: `persistence` message). Otherwise (guest, no database, offline) the save
-// keeps them, so a reload never resets a claimed day or hands out a fresh spin.
+// (database: `persistence` message). Otherwise (no database, offline) they are kept in memory for
+// this session only.
 let persistent = false
 const serverOwns = () => online() && persistent
 
@@ -52,7 +52,8 @@ const toLocal = (serverMs) => serverMs - (serverNow() - Date.now())
 // Server pushes.
 onNet('persistence', (m) => {
   persistent = !!m?.persistent
-  if (!persistent) {
+  if (persistent) daily.known = false // nothing to claim until the server's calendar is here
+  else {
     localSpin()
     localDaily()
   }

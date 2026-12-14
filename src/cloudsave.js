@@ -36,7 +36,7 @@ on('persistence', (m) => {
   persistent = !!m?.persistent
   seq = 0
   if (!persistent) {
-    S.setAuthority(null) // no database: the local copy is the save
+    S.setAuthority(null) // no database: progress lasts this session only
     answered()
   }
 })

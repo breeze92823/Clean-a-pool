@@ -5,6 +5,7 @@
 //
 // Pool levels do not exist yet: when a party leaves, `onLaunch(job)` is called
 // (default: a short "heading out" transition back to the plaza).
+import { cloudReady } from '../cloudsave.js'
 import { Color, Vector3 } from 'three'
 import * as bloxity from '../bloxity.js'
 import { PHYSICS } from '../config.js'
@@ -105,9 +106,10 @@ export function createLobby({ scene, camera, renderer, lighting, preset }) {
 
   // Daily Rewards pop up once per session when a day is waiting (server calendar online).
   let dailyShown = false
+  let synced = false // the server has said what this player has claimed (or can't be reached)
   const checkDaily = () => {
     // Never over a pool level (e.g. a new player's tutorial job): it waits for the plaza.
-    if (dailyShown || !economy.dailyClaimable() || hud.isOpen() || launching || api.away) return
+    if (!synced || dailyShown || !economy.dailyClaimable() || hud.isOpen() || launching || api.away) return
     dailyShown = true
     setTimeout(() => {
       if (hud.isOpen() || launching || api.away) dailyShown = false // try again later
@@ -115,10 +117,11 @@ export function createLobby({ scene, camera, renderer, lighting, preset }) {
     }, 1500)
   }
   economy.onChange(checkDaily)
-  setTimeout(() => {
+  Promise.all([cloudReady(15000), new Promise((r) => setTimeout(r, 4000))]).then(() => {
+    synced = true
     economy.refresh() // offline: the local calendar
     checkDaily()
-  }, 4000)
+  })
 
   // An offer tapped in the top bar: buy straight from a mini panel.
   function offerPrompt(id) {
@@ -533,15 +536,24 @@ export function createLobby({ scene, camera, renderer, lighting, preset }) {
     netSend('loadout', { pet: S.state.pet || '', badge })
   }
   S.onChange(() => sharePet(false))
-  // Against a server, what is earned while cut off from it is replaced by its copy afterwards.
-  let kept = false
-  onNet('status', (st) => {
-    if (st === 'online') kept = false
-    else if (st === 'offline' && kept === false && S.serverRun()) {
-      kept = true
-      hud.toast('Offline: progress made now will not be saved', '#ffb36b')
+  // Only the server saves progress: say so whenever it isn't doing that.
+  let warned = false
+  const warnUnsaved = (text) => {
+    if (warned) return
+    warned = true
+    // A pool job (or the intro) hides the lobby HUD: wait until the plaza is back.
+    const show = () => {
+      if (api.away) return setTimeout(show, 2000)
+      if (warned) hud.toast(text, '#ffb36b')
     }
+    setTimeout(show, 1000)
+  }
+  onNet('persistence', (m) => {
+    if (m?.persistent) warned = false
+    else warnUnsaved('Progress is not being saved right now')
   })
+  onNet('serverError', () => warnUnsaved("Couldn't load your progress: nothing is being saved"))
+  onNet('status', (st) => st === 'offline' && warnUnsaved('Offline: progress made now will not be saved'))
   onNet('status', (st) => st === 'online' && sharePet(true))
 
   // Level-ups get a fanfare.

@@ -465,8 +465,8 @@ export function requestFullscreen(on) {
 }
 
 // --- Identity + friends for the game server (net.js) ---------------------------------
-// The signed-in Bloxity id, else a stable per-browser guest id (`guest-...`: the server never
-// saves guests).
+// The signed-in Bloxity id, else a stable per-browser guest id (`guest-...`: it names the
+// server's guest profile, it is not progress itself).
 export function userId() {
   const u = authState.user
   const id = u?.id ?? u?.userId ?? u?._id

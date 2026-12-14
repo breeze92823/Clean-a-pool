@@ -237,9 +237,9 @@ renderer.setAnimationLoop(() => {
 window.addEventListener('beforeunload', bloxity.teardown)
 
 // New players start in the plaza, then head out on their first job: the intro cutscene + tutorial.
-// Wait (briefly) for the server save first: a returning player on a new device has done it.
+// Wait for the server save first: it is the only record that a returning player has done it.
 if (!saveState.tutorialDone) {
-  Promise.all([cloudReady(5000), new Promise((r) => setTimeout(r, 1500))]).then(() => {
+  Promise.all([cloudReady(15000), new Promise((r) => setTimeout(r, 1500))]).then(() => {
     if (!saveState.tutorialDone && !level.active) lobby.launch({ kind: 'tutorial', location: LOCATIONS[0], names: ['You'] })
   })
 }

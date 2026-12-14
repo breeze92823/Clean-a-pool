@@ -1,53 +1,32 @@
 // The local player's progress and every way it changes. The changes themselves are the shared
 // rules (rules/rules.js). Against a server that stores this player (cloudsave.js) each change is
 // shown at once and sent as an action; the server applies the same rules and its copy wins.
-// Offline, this copy (saved in localStorage) is all there is.
+// Progress is saved by the server only: nothing is written in the browser, so without a server
+// keeping the player (offline, no database) it lasts until the page is closed.
 //
 // Currencies: Coins (money) and Wins. Nothing is ever bought with a premium currency.
 import { ACHIEVEMENTS, PASS, seasonReward } from './data.js'
 import { knobs } from '../knobs.js'
 import * as R from '../rules/rules.js'
 
-const KEY = 'clean-a-pool.save.v3'
 const listeners = new Set()
 export const onChange = (fn) => (listeners.add(fn), () => listeners.delete(fn))
-let saveTimer = 0
 function changed(what) {
   for (const fn of listeners) fn(what)
-  clearTimeout(saveTimer)
-  saveTimer = setTimeout(save, 400)
 }
 export const touch = changed
 
-export const state = load()
+export const state = withOffline(R.merge(null))
 // Read-only for the pool level (src/level): the strongest equipped cleaning tool. Not saved.
 Object.defineProperty(state, 'tool', {
   enumerable: false,
   get: () => state.gear.magnet || state.gear.watergun || state.gear.cyclone || state.gear.brush || state.gear.net || 'net',
 })
 
-// `offline` is this device's own spin / calendar bookkeeping (lobby/economy.js).
+// `offline` is this session's own spin / calendar bookkeeping (lobby/economy.js).
 function withOffline(data, offline) {
   return { ...data, offline: { spins: 1, spinAt: 0, dailyDay: 0, dailyLast: -1, dailyClaimed: [], ...offline } }
 }
-function load() {
-  let raw = null
-  try {
-    raw = JSON.parse(localStorage.getItem(KEY) || 'null')
-  } catch {
-    // Corrupt or blocked storage: start fresh.
-  }
-  return withOffline(R.merge(raw), raw?.offline)
-}
-
-export function save() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state))
-  } catch {
-    // Storage full or blocked (private mode): progress lasts this session only.
-  }
-}
-
 // --- The server's side (cloudsave.js) -----------------------------------------------
 let authority = null // (type, args) -> Promise of the server's result
 let clockOffset = 0 // server ms - local ms
