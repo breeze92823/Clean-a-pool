@@ -61,6 +61,10 @@ export const ITEM_COINS = 1.2 // per item emptied into the bin (before multiplie
 export const SECTION_COINS = 6 // per section scrubbed clean
 export const SPONGE_CAPACITY = 1.0 // dirt a sponge soaks up (1 = 100 %)
 export const SPONGE_SOAK = 0.55 // sponge dirt per unit of grime removed (Net Size upgrades soften it)
+// A new player's first job keeps the scrub step short (no one finished all of it): softer grime,
+// a sponge that never gets dirty (the rinse/bucket loop starts on the next job), and once `goal`
+// of the sections are clean the rest sparkle clean on their own.
+export const TUT_SCRUB = { goal: 0.5, hard: 0.6, soak: 0, autoEvery: 0.05 }
 export const SCRUB_RATE = 0.85 // grime per second at power 1 (one section is 1.0)
 export const DRAIN_TIME = 9 // s to empty the pool
 export const REFILL_TIME = 5 // s for the clean refill

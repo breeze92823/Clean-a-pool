@@ -333,13 +333,25 @@ let ftueAt = 0 // performance.now() of the last step (0 = page start)
 let ftueLast = '' // the last step's id part, e.g. '05_AtPool'
 export function ftue(step) {
   const i = FTUE_STEPS.indexOf(step)
-  if (i < 0 || ftueSent.has(step)) return
-  ftueSent.add(step)
+  if (i < 0) return
+  ftueSend(`${String(i + 1).padStart(2, '0')}_${step}`)
+}
+// A mark inside a long step, numbered like the step it follows so it sorts between that step and
+// the next: ftueSub('Drained', 'Scrub25') -> "FTUE:10_Scrub25". Same rules (once per page load,
+// value = seconds since the last step or mark).
+export function ftueSub(after, sub) {
+  const i = FTUE_STEPS.indexOf(after)
+  if (i < 0 || !sub) return
+  ftueSend(`${String(i + 1).padStart(2, '0')}_${sub}`)
+}
+function ftueSend(id) {
+  if (ftueSent.has(id)) return
+  ftueSent.add(id)
   const now = performance.now()
   const seconds = Math.round((now - ftueAt) / 100) / 10
   ftueAt = now
-  ftueLast = `${String(i + 1).padStart(2, '0')}_${step}`
-  design(`FTUE:${ftueLast}`, seconds)
+  ftueLast = id
+  design(`FTUE:${id}`, seconds)
 }
 
 // --- The Esc menu (Boxity's pause menu) ---------------------------------------------------------

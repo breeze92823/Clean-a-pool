@@ -31,7 +31,7 @@ import { plazaMoods } from '../lobby/district.js'
 import { createHazards } from './hazards.js'
 import {
   BIN, BRUSH, BUCKET, FOAM, ROBOT, SCRUBBERS, BUCKET_RINSES, DRAIN_TIME, ITEM_COINS, MURAL_COINS, NET_BASE, NET_PER_LEVEL, OFFSET, PAR_TIME, POOL, REACH, REFILL_TIME, RENTALS,
-  SCRUB_TEXEL, SECTION_COINS, SHED, setPoolShape, SPAWN, SPONGE_CAPACITY, SPONGE_SOAK, STAIN_COINS, STEPS, STREAK, STREAK_GAP, TAP, TREASURES, VARIANTS, variantFor,
+  SCRUB_TEXEL, SECTION_COINS, SHED, setPoolShape, SPAWN, SPONGE_CAPACITY, SPONGE_SOAK, STAIN_COINS, STEPS, STREAK, STREAK_GAP, TAP, TREASURES, TUT_SCRUB, VARIANTS, variantFor,
 } from './data.js'
 import { buildTap, createLeaves, createTreasures, treasureModel } from './extras.js'
 import { createGuide } from './guide.js'
@@ -592,7 +592,8 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     // How tough this job's grime is: the pool tier's Recommended Power.
     // Contract (difficulty): tougher grime, a deadline on timed ones.
     const contract = contractById(j.contract)
-    const hard = (typeof S.poolHard === 'function' ? S.poolHard(LOCATIONS.find((l) => l.id === j.location?.id)) : 1) * contract.hard
+    // A new player's first job: softer grime (TUT_SCRUB).
+    const hard = (typeof S.poolHard === 'function' ? S.poolHard(LOCATIONS.find((l) => l.id === j.location?.id)) : 1) * contract.hard * (S.state.tutorialDone ? 1 : TUT_SCRUB.hard)
     const limit = contract.timer ? Math.round(variant.par * contract.timer) : 0
     pool.reset({ grime: variant.grime, stains: variant.stains, seed, mural: muralIndex(variant.mural), hard, crust: j.kind === 'tutorial' ? 0 : variant.crust || 0 })
     pool.WU.uMurky.value.set(variant.water)
@@ -614,6 +615,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       carrying: false, rinsed: 0, rented: {}, slot: -1, sectionsDone: 0, fullWarned: false, refillT: 0, drainT: 0, scanT: 0, scanShow: 0, hiCell: null,
       streakT: 0, streakGap: 9, tier: 0, maxTier: 0, clearIdx: 0, foam: 0, contact: false, tough: false, lastOk: false, aimSpeed: 0, bucketDirt: 0, wring: 0,
       punch: 0, stainsBroken: 0, gesture: '', gestureT: 0, using: false, found: [], muralDone: false, toughTip: false, hiT: 0, cineT: -1, li, stars: 0, variant, hard, contract, limit, lateWarned: false, crustTip: false,
+      autoT: -1, scrubMark: 0,
     })
     // Special dirt + hazards for this pool tier / contract.
     hazards ||= createHazards({
@@ -1240,7 +1242,7 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
           vm.slap()
         }
         const turbo = !!S.state.tools.brush
-        const soak = (SPONGE_SOAK * 0.5) / (1 + (clsBonus().tank || 0) + bonus('power') * 0.3)
+        const soak = ((SPONGE_SOAK * 0.5) / (1 + (clsBonus().tank || 0) + bonus('power') * 0.3)) * (G.tut >= 0 ? TUT_SCRUB.soak : 1)
         res = scrubAt(hit, dt, { radius: brushRadius(turbo ? BRUSH.turbo : BRUSH.sponge), rate: SCRUB_TEXEL * toolPower() * (turbo ? 1.3 : 1), power: Math.min(2.5, toolPower()) })
         G.sponge = Math.min(SPONGE_CAPACITY, G.sponge + ((res.removed * pool.cells.length) / (pool.grime.totalAll || 1)) * soak)
         // Only real progress keeps the streak going (not rubbing an already clean spot).
@@ -1753,10 +1755,19 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
         if (Math.hypot(p.x - bp.x, p.z - bp.z) < 2.6) return { text: `${touch() ? 'Hold RINSE' : 'Hold E'} to rinse your sponge.` }
         return { text: 'Your sponge is dirty. Follow the arrows to the water bucket.', goal: { x: bp.x, z: bp.z, y: bp.y + 1.3, icon: 'bucket' } }
       }
+      if (G.autoT >= 0) return { text: 'Great job! The rest of the pool is sparkling clean on its own...' }
       const c = nearestDirty(p)
       G.hiCell = c
       if (!c) return { text: '' }
-      const tip = G.sectionsDone < 2 && G.tut >= 0 ? `${touch() ? 'Hold USE' : 'Hold the left mouse button'} on the highlighted dirt to clean it.` : G.sponge > 0.6 && !G.carrying ? 'Tip: hold F at the bucket to carry it with you.' : 'Scrub every dirty section of the pool!'
+      const left = scrubGoal() - G.sectionsDone
+      const tip =
+        G.sectionsDone < 2 && G.tut >= 0
+          ? `${touch() ? 'Hold USE' : 'Hold the left mouse button'} on the highlighted dirt to clean it.`
+          : G.tut >= 0
+            ? `Scrub ${left} more section${left === 1 ? '' : 's'}, then the rest sparkle clean on their own!`
+            : G.sponge > 0.6 && !G.carrying
+              ? 'Tip: hold F at the bucket to carry it with you.'
+              : 'Scrub every dirty section of the pool!'
       const inPool = pool.inside(p.x, p.z) && p.y < -0.3
       // Point the marker at the grime still left in that section (refreshed a few times a second).
       if (G.hiT <= 0 || G.hiCellId !== c.i) {
@@ -1769,6 +1780,41 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     }
     if (G.phase === 'refill') return { text: 'Sparkling clean! Refilling the pool...' }
     return { text: '' }
+  }
+
+  // Sections the player scrubs themselves: all of them, but only TUT_SCRUB.goal on the first job.
+  const scrubGoal = () => (G.tut >= 0 ? Math.min(pool.cells.length, Math.ceil(pool.cells.length * TUT_SCRUB.goal)) : pool.cells.length)
+  // First job: funnel marks inside the scrub step (first section, 25/50/75 % of the goal), and once
+  // the goal is reached the remaining sections sparkle clean one after another (no Coins for them;
+  // co-op partners get them too, so the team finishes together).
+  const SCRUB_MARKS = [
+    [0, 'Scrub01'],
+    [0.25, 'Scrub25'],
+    [0.5, 'Scrub50'],
+    [0.75, 'Scrub75'],
+  ]
+  function tutorialScrub(dt) {
+    const goal = scrubGoal()
+    while (G.scrubMark < SCRUB_MARKS.length && G.sectionsDone >= Math.max(1, Math.ceil(goal * SCRUB_MARKS[G.scrubMark][0]))) analytics.ftueSub('Drained', SCRUB_MARKS[G.scrubMark++][1])
+    if (G.sectionsDone < goal) return
+    if (G.autoT < 0) {
+      G.autoT = 0.6
+      sfx.win(false)
+      hud.flash('rgba(125,255,176,0.3)')
+      ui.toast('Amazing scrubbing! The rest of the pool sparkles clean.', '#7dffb0')
+      pool.highlight(null)
+      G.hiCell = null
+      return
+    }
+    G.autoT -= dt
+    while (G.autoT <= 0) {
+      G.autoT += TUT_SCRUB.autoEvery
+      const i = pool.cells.findIndex((c) => !c.clean)
+      if (i < 0) return
+      pool.grime.finishCell(i)
+      coop.clear(i)
+      teamSection(pool.cells[i])
+    }
   }
 
   function startRefill() {
@@ -2047,7 +2093,10 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
       pool.setWater(waterY())
       valve.rotation.z += dt * 2
     }
-    if (G.phase === 'scrub' && G.sectionsDone >= pool.cells.length) startRefill()
+    if (G.phase === 'scrub') {
+      if (G.tut >= 0) tutorialScrub(dt)
+      if (G.sectionsDone >= pool.cells.length) startRefill()
+    }
     if (G.phase === 'refill') {
       G.refillT += dt
       const k = Math.min(1, G.refillT / REFILL_TIME)
@@ -2219,7 +2268,10 @@ export function createLevel({ scene, camera, renderer, preset, lobby, lobbyObjec
     }
     const trashPct = (100 * (trash.total - trash.remaining)) / trash.total
     const sectPct = (100 * pool.cells.reduce((s, c) => s + (c.clean ? 1 : 1 - c.dirt / (c.dirt0 || 1)), 0)) / pool.cells.length
-    hud.progress(trashPct, G.sectionsDone, pool.cells.length, sectPct)
+    // First job: the panel counts toward the player's own goal (the rest cleans itself).
+    const goal = scrubGoal()
+    if (goal < pool.cells.length) hud.progress(trashPct, Math.min(goal, G.sectionsDone), goal, G.sectionsDone >= goal ? 100 : Math.min(99.9, (sectPct * pool.cells.length) / goal))
+    else hud.progress(trashPct, G.sectionsDone, pool.cells.length, sectPct)
     setPoolIntensity(G.phase === 'refill' || G.phase === 'done' ? 1 : (trashPct / 100) * 0.3 + (sectPct / 100) * 0.7)
     hud.timer(G.time, G.limit)
     if (G.limit && !G.lateWarned && G.time > G.limit) {
