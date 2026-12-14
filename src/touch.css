@@ -107,7 +107,8 @@
 
 .touch-top {
   position: absolute;
-  top: calc(var(--safe-t) + var(--pad));
+  /* Above the jump cluster (the top-right corner holds the lobby currency). */
+  bottom: calc(var(--safe-b) + var(--pad) + clamp(72px, 20vmin, 100px) + clamp(52px, 14vmin, 70px) + 22px);
   right: calc(var(--safe-r) + var(--pad));
   display: flex;
   gap: 10px;

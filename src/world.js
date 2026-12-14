@@ -12,6 +12,7 @@ import {
   Vector2,
 } from 'three'
 import { BEACH, WATER } from './config.js'
+import { bake } from './bake.js'
 import { RAPIER, addFixed } from './physics.js'
 import { mulberry32, paintCrackedSand, paintWaterNormal, toTexture } from './textures.js'
 
@@ -163,7 +164,7 @@ export function createWorld(scene) {
   sea.rotation.x = -Math.PI / 2
   sea.position.y = WATER.level
   sea.receiveShadow = true
-  scene.add(sea, makeClouds())
+  scene.add(sea, bake(makeClouds())) // one mesh: every puff shares a material
 
   return {
     setSeaColor: (color) => sea.material.color.set(color),

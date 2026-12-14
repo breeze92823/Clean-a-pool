@@ -1,0 +1,72 @@
+/* Intro cutscene overlay (level/intro.js): subtitles, SKIP, fade to black.
+   While it plays (body.in-cutscene) every other HUD and the touch controls hide. */
+.cs {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  font-family: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  color: #fff;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.cs.on { display: block; }
+.in-cutscene .hud, .in-cutscene .lv, .in-cutscene .touch-root { visibility: hidden !important; }
+
+.cs-sub {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(28px, 9vh, 96px));
+  transform: translateX(-50%) translateY(8px);
+  width: min(92vw, 1100px);
+  text-align: center;
+  font-weight: 700;
+  font-size: clamp(20px, 4.4vmin, 46px);
+  line-height: 1.15;
+  -webkit-text-stroke: clamp(3px, 0.7vmin, 7px) #0d1b3d;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 rgba(13, 27, 61, 0.45);
+  opacity: 0;
+  transition: opacity 0.25s, transform 0.25s;
+}
+.cs-sub.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.cs-skip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + clamp(12px, 3vmin, 28px));
+  right: calc(env(safe-area-inset-right, 0px) + clamp(12px, 3vmin, 28px));
+  min-width: 88px;
+  min-height: 48px;
+  padding: 0 clamp(16px, 3vmin, 30px);
+  border: 3px solid #0d1b3d;
+  border-radius: 14px;
+  background: #ffd93b;
+  color: #0d1b3d;
+  font: 700 clamp(18px, 3vmin, 28px) 'Fredoka', system-ui, sans-serif;
+  letter-spacing: 0.5px;
+  box-shadow: 0 4px 0 #b8901a;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.cs-skip:active { transform: translateY(3px); box-shadow: 0 1px 0 #b8901a; }
+
+.cs-fade {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.cs-fade.on { opacity: 1; }
+.cs-card {
+  font-weight: 700;
+  font-size: clamp(24px, 5vmin, 52px);
+  padding: 0 20px;
+  text-align: center;
+  letter-spacing: 1px;
+}

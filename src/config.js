@@ -1,8 +1,8 @@
 // Every tunable constant lives here; the rest of src/ holds no theme values.
 
 // --- Identity -------------------------------------------------------------
-export const GAME_SLUG = 'bowling-roll' // slug registered on bloxity.io
-export const GAME_TITLE = 'Bowling Roll'
+export const GAME_SLUG = 'clean-a-pool' // slug registered on bloxity.io
+export const GAME_TITLE = 'Clean a Pool'
 
 // Forces the Bloxity SDK and avatar CDN to be treated as unavailable (see .env.example).
 export const DEV_MODE = import.meta.env.VITE_DEV_MODE === 'true'
@@ -22,7 +22,7 @@ export const BEACH = {
   fenceHeight: 3, // invisible wall around the sand so nobody walks into the sea
 }
 export const WATER = { level: -0.6, size: 1400, color: '#12a9e6', shallow: '#7ff0ff' }
-export const SPAWN = { x: 0, y: 0.05, z: 8 }
+export const SPAWN = { x: 0, y: 0.05, z: 4 } // on the lobby's spawn ring (lobby/data.js SPAWN_RING)
 export const SPAWN_FACING = Math.PI // yaw the character faces on spawn (PI = toward -Z)
 
 // --- Player modes (modes.js) -------------------------------------------------
@@ -55,23 +55,23 @@ export const PLAYER_DIMS = { radius: 0.75, height: 1.8 } // capsule the characte
 
 // --- Look ------------------------------------------------------------------
 export const RENDER = { exposure: 1.0 }
-export const FOG = { near: 170, far: 650 }
+export const FOG = { near: 140, far: 520 }
 // The two lighting moods lighting.js blends between (key N toggles).
 export const TIME_OF_DAY = {
   transition: 2.5, // s to blend day <-> night
   day: {
-    zenith: '#1576f0',
-    horizon: '#a9e2ff',
-    sunColor: '#fff4de',
+    zenith: '#3f8fe6',
+    horizon: '#cfe8fb',
+    sunColor: '#fff1dc',
     // Sun + hemi + env together keep the pale sand (#eed39c) near its own tan;
     // much more and ACES washes it (and the props) out to grey-white.
     sunIntensity: 2.4,
     sunElevation: 55, // degrees above the horizon
     sunAzimuth: 35, // degrees, 0 = from +Z
     hemiSky: '#e4f2ff',
-    hemiGround: '#d8c39a',
-    hemiIntensity: 0.8,
-    envIntensity: 0.45,
+    hemiGround: '#b9c3d1',
+    hemiIntensity: 0.85,
+    envIntensity: 0.5,
     lampIntensity: 0,
     stars: 0,
     exposure: 0.95,
@@ -90,6 +90,40 @@ export const TIME_OF_DAY = {
     lampIntensity: 30,
     stars: 1,
     exposure: 1.15,
+  },
+}
+// Skies for the first-play intro cutscene (level/intro.js): a party night that
+// stays readable, then a warm early morning. Same keys as TIME_OF_DAY moods.
+export const INTRO_SKY = {
+  night: {
+    zenith: '#0b1640',
+    horizon: '#3b4f92',
+    sunColor: '#b9c8ff',
+    sunIntensity: 1.0,
+    sunElevation: 48,
+    sunAzimuth: -40,
+    hemiSky: '#7184d0',
+    hemiGround: '#2a2a44',
+    hemiIntensity: 0.8,
+    envIntensity: 0.5,
+    lampIntensity: 30,
+    stars: 1,
+    exposure: 1.2,
+  },
+  morning: {
+    zenith: '#7da6d8',
+    horizon: '#f4d2b8',
+    sunColor: '#ffdcb4',
+    sunIntensity: 2.1,
+    sunElevation: 24,
+    sunAzimuth: 70,
+    hemiSky: '#f4e8de',
+    hemiGround: '#b9c3d1',
+    hemiIntensity: 0.85,
+    envIntensity: 0.5,
+    lampIntensity: 0,
+    stars: 0,
+    exposure: 0.95,
   },
 }
 export const LIGHT = {
@@ -174,6 +208,8 @@ export const SETTINGS = {
   graphics_quality: { def: DEFAULT_GRAPHICS, type: 'enum', values: ['Low', 'Medium', 'High', 'Ultra'] },
   camera_sensitivity: { def: '1', type: 'number', min: 0.1, max: 5 },
   show_fps: { def: 'false', type: 'bool' },
+  master_volume: { def: '100', type: 'number', min: 0, max: 100 },
+  music_volume: { def: '80', type: 'number', min: 0, max: 100 },
   fullscreen: { def: 'false', type: 'bool' },
 }
 

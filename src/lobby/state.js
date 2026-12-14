@@ -1,0 +1,165 @@
+// The local player's progress and every way it changes. The changes themselves are the shared
+// rules (rules/rules.js). Against a server that stores this player (cloudsave.js) each change is
+// shown at once and sent as an action; the server applies the same rules and its copy wins.
+// Offline, this copy (saved in localStorage) is all there is.
+//
+// Currencies: Coins (money) and Wins. Nothing is ever bought with a premium currency.
+import { ACHIEVEMENTS, DAILY_TASKS, PASS } from './data.js'
+import { knobs } from '../knobs.js'
+import * as R from '../rules/rules.js'
+
+const KEY = 'clean-a-pool.save.v3'
+const listeners = new Set()
+export const onChange = (fn) => (listeners.add(fn), () => listeners.delete(fn))
+let saveTimer = 0
+function changed(what) {
+  for (const fn of listeners) fn(what)
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(save, 400)
+}
+export const touch = changed
+
+export const state = load()
+// Read-only for the pool level (src/level): the strongest equipped cleaning tool. Not saved.
+Object.defineProperty(state, 'tool', {
+  enumerable: false,
+  get: () => state.gear.magnet || state.gear.watergun || state.gear.cyclone || state.gear.brush || state.gear.net || 'net',
+})
+
+// `offline` is this device's own spin / calendar bookkeeping (lobby/economy.js).
+function withOffline(data, offline) {
+  return { ...data, offline: { spins: 1, spinAt: 0, dailyDay: 0, dailyLast: -1, dailyClaimed: [], ...offline } }
+}
+function load() {
+  let raw = null
+  try {
+    raw = JSON.parse(localStorage.getItem(KEY) || 'null')
+  } catch {
+    // Corrupt or blocked storage: start fresh.
+  }
+  return withOffline(R.merge(raw), raw?.offline)
+}
+
+export function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state))
+  } catch {
+    // Storage full or blocked (private mode): progress lasts this session only.
+  }
+}
+
+// --- The server's side (cloudsave.js) -----------------------------------------------
+let authority = null // (type, args) -> Promise of the server's result
+let clockOffset = 0 // server ms - local ms
+let holdUntil = 0
+let held = null
+export function setAuthority(fn, offset = 0) {
+  authority = fn
+  clockOffset = offset
+}
+export const serverRun = () => !!authority
+
+// The server's copy replaces ours.
+export function adopt(data) {
+  if (Date.now() < holdUntil) {
+    held = data
+    return
+  }
+  const next = withOffline(R.merge(data, Date.now() + clockOffset), state.offline)
+  for (const k of Object.keys(state)) delete state[k]
+  Object.assign(state, next)
+  changed('sync')
+}
+// Keeps the server's copy back for a moment, so a wheel can stop before its prize shows.
+export function holdSync(ms) {
+  holdUntil = Date.now() + ms
+}
+export function releaseSync() {
+  holdUntil = 0
+  const data = held
+  held = null
+  if (data) adopt(data)
+}
+
+// --- Running the rules --------------------------------------------------------------
+const session = {}
+const context = (extra) => ({ now: Date.now() + clockOffset, knobs, session, random: Math.random, ...extra })
+
+// Applies an action here and, when the server keeps this player, sends it there too.
+function run(type, args = {}, extra) {
+  const result = R.apply(state, type, args, context(extra))
+  if (result !== false) {
+    changed(type)
+    if (authority && R.CLIENT_ACTIONS.has(type)) void authority(type, args)
+  }
+  return result
+}
+// An outcome the server decides and applies itself (spin prize, calendar, class): applied here
+// only when there is no server keeping the player; otherwise its copy brings it.
+export function local(type, args) {
+  if (authority) return true
+  const ok = R.apply(state, type, args, context()) !== false
+  if (ok) changed(type)
+  return ok
+}
+
+// --- Derived values ---------------------------------------------------------------
+export const now = () => (Date.now() + clockOffset) / 1000
+// Pass tiers reached (0..50); tier i (0-based) is claimable once level() > i.
+export const level = () => R.level(state)
+export const cls = () => R.cls(state)
+export const upgradeBonus = (id) => R.upgradeBonus(state, id)
+export const baseMult = () => R.baseMult(state)
+export const coinMult = () => R.coinMult(state, { knobs })
+export const speedMult = () => 1 + upgradeBonus('speed') + (cls().bonus.speed || 0) + (state.speedUntil > now() ? 0.25 : 0)
+export const ownedToolCount = () => R.ownedToolCount(state)
+export const canAfford = (c) => R.canAfford(state, c)
+export const foundCount = () => Object.keys(state.collection || {}).length
+export const owns = (id) => (id === 'starter' ? state.starter : !!state.tools[id])
+
+// --- Actions ------------------------------------------------------------------------
+export const buyTool = (id) => run('buyTool', { id })
+export const equipTool = (id) => run('equipTool', { id })
+export const buyPet = (id) => run('buyPet', { id })
+export const equipPet = (id) => run('equipPet', { id })
+export const buyUpgrade = (id) => run('buyUpgrade', { id })
+export const buyGamepass = (id) => run('buyGamepass', { id })
+export const buyWinPack = (id) => run('buyWinPack', { id })
+export const useItem = (id) => run('useItem', { id })
+export const buyPassPremium = () => run('buyPassPremium')
+export const buyNextTier = () => run('buyNextTier')
+export const unlockPool = (id) => run('unlockPool', { id })
+export const claimTask = (t) => run('claimTask', { id: t.id })
+export const claimAch = (a) => run('claimAch', { id: a.id })
+export const claimPass = (tier, track) => (run('claimPass', { tier, track }) ? PASS.tiers[tier][track] : null)
+export const visit = () => run('visit')
+export const walk = (n) => run('walk', { n })
+export const launch = (kind) => run('launch', { kind })
+export const flag = (name) => run('flag', { name })
+export const setMuted = (kind, on) => run('mute', { kind, on })
+export const setClass = (id) => local('setClass', { id })
+// The free reward chest: { coins } or false. The server rolls it when it keeps the player.
+export async function openChest() {
+  if (!authority) return run('chest')
+  return (await authority('chest', {})) || false
+}
+
+// --- The pool job ---------------------------------------------------------------------
+export const jobStart = (location, kind) => run('jobStart', { location, kind }, { partyLocation: location })
+export const jobEarn = (what, args) => run('jobEarn', { what, ...args })
+export const rent = (id) => run('rent', { id })
+export const jobFinish = (args, partners) => run('jobFinish', args, { partners })
+export const jobLeave = () => run('jobLeave')
+
+// --- Daily tasks, achievements, pass, pools ------------------------------------------
+export const taskProgress = (t) => R.taskProgress(state, t)
+export const taskClaimed = (t) => R.taskClaimed(state, t)
+export const achProgress = (a) => R.achProgress(state, a)
+export const claimableCount = () =>
+  DAILY_TASKS.filter((t) => !taskClaimed(t) && taskProgress(t) >= t.goal).length +
+  ACHIEVEMENTS.filter((a) => !state.achClaimed[a.id] && achProgress(a) >= a.goal).length
+export const passClaimable = (tier, track) => R.passClaimable(state, tier, track)
+export const passClaimableCount = () => PASS.tiers.reduce((n, _t, i) => n + (passClaimable(i, 'free') ? 1 : 0) + (passClaimable(i, 'prem') ? 1 : 0), 0)
+// Open when it is the first, was bought early, or the pool before it has been finished.
+// Event pools are open (free) while their season runs.
+export const poolOpen = (id) => R.poolOpen(state, id, Date.now() + clockOffset)

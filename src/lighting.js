@@ -193,6 +193,12 @@ export function createLighting(scene, renderer, preset) {
     toggleDayNight() {
       target = target === 1 ? 0 : 1
     },
+    // Jump straight to night (true) or day (false), no blend (cutscene cuts).
+    setNight(on) {
+      target = night = on ? 1 : 0
+      apply()
+      bakeEnvironment(night)
+    },
     setShadows(next) {
       sun.castShadow = next.shadows
       if (sun.shadow.mapSize.x !== next.shadowMap) {

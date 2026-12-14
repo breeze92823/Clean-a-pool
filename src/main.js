@@ -8,11 +8,20 @@ import { setCameraSensitivity, syncYawToPlayer, update as updateCamera } from '.
 import { onModeChanged, toggleMode } from './modes.js'
 import { bodyCount, initPhysics, stepPhysics } from './physics.js'
 import { createLighting } from './lighting.js'
-import { buildGround, createWorld, landColliders } from './world.js'
+import { createWorld } from './world.js'
+import { createLobby } from './lobby/index.js'
+import { createLevel } from './level/index.js'
+import { LOCATIONS } from './lobby/data.js'
+import { state as saveState } from './lobby/state.js'
+import { connect as connectServer, identify, net, send, sendPose } from './net.js'
+import { cloudReady } from './cloudsave.js'
 import { createPostFx } from './postfx.js'
 import { setNeonBloom } from './propkit.js'
-import { buildDefaultCharacter, loadBaseCharacter } from './avatar/character.js'
-import { applyProportions, attachEquippedAccessories } from './avatar/loader.js'
+import { buildDefaultCharacter } from './avatar/character.js'
+import { applyProportions } from './avatar/loader.js'
+import { buildLook, disposeLook } from './avatar/look.js'
+import { setVolume } from './lobby/audio.js'
+import { createPlatform } from './platform.js'
 import { disposeAnimator, makeAnimator } from './avatar/animator.js'
 
 // Boot order: Bloxity SDK -> renderer -> Rapier (async wasm) -> ground + sky + lighting,
@@ -20,10 +29,13 @@ import { disposeAnimator, makeAnimator } from './avatar/animator.js'
 let lighting = null
 let renderer = null
 let postfx = null
+let lobby = null
 
 // Settings come from the portal's settings menu (or their defaults offline).
 function applySetting(key, value) {
   if (key === 'camera_sensitivity') setCameraSensitivity(value)
+  else if (key === 'master_volume') setVolume('master', value)
+  else if (key === 'music_volume') setVolume('music', value)
   else if (key === 'fullscreen') bloxity.requestFullscreen(value)
   else if (key === 'graphics_quality' && renderer) {
     const next = graphicsPreset(value)
@@ -32,6 +44,7 @@ function applySetting(key, value) {
     lighting?.setShadows(next)
     postfx?.configure(next)
     setNeonBloom(next.bloom)
+    lobby?.setBloom(next.bloom)
     postfx?.setSize(window.innerWidth, window.innerHeight)
   }
 }
@@ -60,6 +73,7 @@ function resize() {
   postfx.setSize(window.innerWidth, window.innerHeight)
   camera.aspect = window.innerWidth / window.innerHeight
   camera.updateProjectionMatrix()
+  lobby?.resize(window.innerWidth, window.innerHeight, renderer.getPixelRatio())
 }
 window.addEventListener('resize', resize)
 resize()
@@ -71,9 +85,16 @@ bloxity.loadingStep('Starting physics')
 await initPhysics()
 
 lighting = createLighting(scene, renderer, preset)
-const world = createWorld(scene) // the sea and clouds
-buildGround(scene)
-landColliders()
+const beforeLobby = new Set(scene.children) // everything added from here (sea, clouds, plaza) hides in a pool level
+const world = createWorld(scene) // the sea and clouds beyond the city
+bloxity.loadingStep('Building the plaza')
+lobby = createLobby({ scene, camera, renderer, lighting, preset })
+lobby.setBloom(preset.bloom)
+// The pool level lives far from the plaza; the plaza's objects hide while it runs.
+const lobbyObjects = scene.children.filter((o) => !beforeLobby.has(o))
+const level = createLevel({ scene, camera, renderer, preset, lobby, lobbyObjects, lighting })
+lobby.onLaunch = (job, done) => level.start(job, done)
+resize()
 createPlayerBody()
 syncYawToPlayer()
 
@@ -87,10 +108,13 @@ let avatar = null
 let animator = null
 let generation = 0
 let avatarReady = false
+const platform = createPlatform({ player, playerGroup, lobby })
 
 function setAvatar(next) {
   if (avatar) playerGroup.remove(avatar)
   disposeAnimator(animator)
+  disposeLook(avatar)
+  platform.emote.bind(next)
   avatar = next
   playerGroup.add(avatar)
   animator = makeAnimator(avatar)
@@ -102,16 +126,28 @@ async function loadAvatar() {
   // The SDK fires twice per change (optimistic + confirmed); only the newest load may land.
   const mine = ++generation
   try {
-    const group = await loadBaseCharacter()
-    if (mine !== generation) return
-    const equipped = bloxity.authState.user ? bloxity.getEquippedAvatar() : null
-    await attachEquippedAccessories(group, equipped, { skinTextureUrl: bloxity.getSkinTextureUrl() })
-    if (mine !== generation) return
-    applyProportions(group, bloxity.authState.user ? bloxity.getProportions() : null)
+    const equipped = bloxity.getEquippedAvatar() // guests customise too
+    const group = await buildLook({
+      equipped,
+      proportions: bloxity.getProportions(),
+      skinTextureUrl: bloxity.getSkinTextureUrl(),
+      outfitKey: equipped ? bloxity.getOutfitKey() : '',
+    })
+    if (mine !== generation) return disposeLook(group)
     setAvatar(group)
+    shareLook(equipped)
   } finally {
     if (mine === generation) avatarReady = true
   }
+}
+
+// Our Bloxity look for the other players (server roster `avatar`, drawn by lobby/remotePlayers.js).
+let look = ''
+function shareLook(equipped) {
+  const json = equipped ? JSON.stringify({ equipped, proportions: bloxity.getProportions(), skin: bloxity.getSkinTextureUrl() || '' }) : ''
+  look = json.length <= 3000 ? json : ''
+  send('setAvatar', { avatar: look })
+  identify() // Boxity's verified copy of the look, re-read by the server
 }
 
 let signedIn = null
@@ -120,11 +156,22 @@ bloxity.subscribeAuth((s) => {
   if (now !== signedIn) {
     signedIn = now
     loadAvatar() // also runs once at start to swap in the real rig
+    identify() // the game server learns the new identity (no-op while offline)
   }
 })
 bloxity.onAvatarChanged(loadAvatar)
-bloxity.onProportionsChanged(() => applyProportions(avatar, bloxity.getProportions()))
-bloxity.onRespawnRequest(respawn)
+bloxity.onProportionsChanged(() => {
+  if (!avatar.userData.custom) applyProportions(avatar, bloxity.getProportions()) // a custom character has no sliders
+})
+// In a pool level a respawn puts you back on the deck, not on the plaza.
+const respawnHere = () => (level.active ? level.respawn() : respawn())
+bloxity.onRespawnRequest(respawnHere)
+
+// --- Game server: optional (offline play keeps working), retried in the background ---
+connectServer(() => ({
+  pose: { x: player.position.x, y: player.position.y, z: player.position.z, yaw: player.facing, speed: 0 },
+  avatar: look,
+}))
 
 // --- Modes + keys --------------------------------------------------------------
 onModeChanged((mode) => {
@@ -132,17 +179,26 @@ onModeChanged((mode) => {
 })
 onKey('KeyV', toggleMode)
 onKey('KeyN', () => lighting.toggleDayNight())
-onKey('KeyR', respawn)
-installTouch({ mode: toggleMode, day: () => lighting.toggleDayNight(), respawn })
+onKey('KeyR', respawnHere)
+installTouch({ mode: toggleMode, day: () => lighting.toggleDayNight(), respawn: respawnHere })
 
 // --- Loop -------------------------------------------------------------------
 const clock = new Clock()
 let shownLoading = true
 let readySince = 0
 
+// Which of the screens declared to Boxity is showing (it puts banners around it).
+function screenName() {
+  if (level.results) return 'results'
+  if (lobby.hud.isOpen()) return 'panel'
+  if (!level.active && lobby.mineParty()?.phase === 'forming') return 'lobby'
+  return 'gameplay'
+}
+
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1) // clamp huge frames (tab switch, breakpoint)
   const elapsed = clock.elapsedTime
+  if (platform.paused) return // an ad break: nothing moves until it is over
 
   stepPhysics(dt) // runs the player controller + world at the fixed rate, interpolates bodies
   interpolatePlayer()
@@ -150,16 +206,22 @@ renderer.setAnimationLoop(() => {
   const p = player.renderPosition
   playerGroup.position.set(p.x, p.y, p.z)
   playerGroup.rotation.y = player.facing
+  sendPose(p.x, p.y, p.z, player.facing, Math.hypot(player.velocity.x, player.velocity.z))
   animator?.update(dt, {
     grounded: player.grounded,
     speed: Math.hypot(player.velocity.x, player.velocity.z),
     verticalVelocity: player.velocity.y,
     turn: 0,
   })
+  platform.update(screenName())
 
-  updateCamera(camera, dt)
+  const cutscene = level.cutscene.playing // the intro owns the camera while it runs
+  if (cutscene) level.cutscene.update(dt, elapsed)
+  else updateCamera(camera, dt)
   world.update(dt, elapsed)
-  lighting.update(dt, playerGroup.position)
+  lobby.update(dt, elapsed)
+  level.update(dt, elapsed)
+  lighting.update(dt, cutscene ? level.cutscene.focus : playerGroup.position)
   postfx.render()
 
   // Loading ends once the scene has drawn and the avatar has had its chance (max ~5 s).
@@ -174,11 +236,19 @@ renderer.setAnimationLoop(() => {
 
 window.addEventListener('beforeunload', bloxity.teardown)
 
+// New players start in the plaza, then head out on their first job: the intro cutscene + tutorial.
+// Wait (briefly) for the server save first: a returning player on a new device has done it.
+if (!saveState.tutorialDone) {
+  Promise.all([cloudReady(5000), new Promise((r) => setTimeout(r, 1500))]).then(() => {
+    if (!saveState.tutorialDone && !level.active) lobby.launch({ kind: 'tutorial', location: LOCATIONS[0], names: ['You'] })
+  })
+}
+
 // Dev-only console hook, e.g. __game.teleport(-24, 0, 6, Math.PI / 2)
 if (import.meta.env.DEV) {
   const teleport = (x, y, z, facing = player.facing) => {
     resetPlayer({ x, y, z }, facing)
     syncYawToPlayer()
   }
-  window.__game = { player, scene, renderer, camera, postfx, bodies: bodyCount, toggleMode, teleport }
+  window.__game = { player, scene, renderer, camera, postfx, bodies: bodyCount, toggleMode, teleport, lobby, net, level }
 }

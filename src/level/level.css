@@ -1,0 +1,333 @@
+/* Pool level HUD. Hidden unless body.in-level; sizes scale with the viewport. */
+.lv {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  font-family: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  color: #fff;
+  --u: clamp(0.62px, 0.15vmin, 1.2px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --pad: calc(12 * var(--u) + 6px);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.in-level .lv { display: block; }
+.lv * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.lv button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: none; }
+.lv .stroke {
+  -webkit-text-stroke: calc(5 * var(--u)) #0d1b3d;
+  paint-order: stroke fill;
+  text-shadow: 0 calc(3 * var(--u)) 0 rgba(13, 27, 61, 0.5);
+}
+.lv .key {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: calc(30 * var(--u) + 10px); height: calc(30 * var(--u) + 10px); padding: 0 6px;
+  border-radius: 8px; background: #ffd46b; color: #5a3a00; border: 2px solid #b8851e;
+  font-weight: 700; font-size: calc(16 * var(--u) + 6px); box-shadow: 0 3px 0 #8a5d10;
+}
+.touch-ui .lv .lv-menu .key, .touch-ui .lv .scan-row .key { display: none; }
+
+/* Plaza-only lobby HUD parts hide in a level; the CAM touch button too (first person only). */
+.in-level .hud-offers, .in-level .hud-side, .in-level .hud-bl, .in-level .hud-prompt,
+.in-level .touch-btn.mode { display: none !important; }
+
+/* --- Objective banner ----------------------------------------------------------- */
+.lv-obj {
+  position: absolute; left: 50%; top: calc(var(--safe-t) + 7vh); transform: translateX(-50%);
+  width: min(92vw, 1100px); text-align: center;
+  font-weight: 700; font-size: clamp(17px, calc(30 * var(--u) + 6px), 44px); line-height: 1.15;
+}
+.lv-obj.pop { animation: objPop 0.45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes objPop { from { transform: translateX(-50%) scale(0.7); opacity: 0; } }
+
+/* --- Left menu ------------------------------------------------------------------------ */
+.lv-left {
+  position: absolute; left: calc(var(--pad) + var(--safe-l)); top: max(calc(var(--safe-t) + 110px), 30vh);
+  display: flex; flex-direction: column; gap: calc(14 * var(--u));
+}
+.lv-menu {
+  pointer-events: auto; position: relative; display: grid; grid-template-columns: auto auto; align-items: center; justify-items: center; column-gap: 6px;
+  transition: transform 0.12s;
+}
+.lv-menu:active { transform: scale(0.92); }
+.lv-menu svg.ic { grid-column: 1 / span 2; width: calc(80 * var(--u) + 26px); height: calc(80 * var(--u) + 26px); filter: drop-shadow(0 4px 0 rgba(0,0,0,0.3)); }
+.lv-menu .lbl { font-weight: 700; font-size: calc(20 * var(--u) + 6px); }
+.lv-menu.glow svg.ic { animation: glowPulse 1s infinite; }
+@keyframes glowPulse { 50% { filter: drop-shadow(0 0 14px #7dffb0) drop-shadow(0 4px 0 rgba(0,0,0,0.3)); transform: scale(1.08); } }
+
+/* --- Bottom-left meter --------------------------------------------------------------- */
+.lv-meter {
+  position: absolute; left: calc(var(--pad) + var(--safe-l)); bottom: calc(var(--pad) + var(--safe-b));
+  display: flex; align-items: center; gap: calc(8 * var(--u));
+}
+.touch-ui .lv-meter { bottom: auto; top: max(calc(var(--safe-t) + 110px), 30vh); left: auto; right: calc(var(--pad) + var(--safe-r) + 2px); top: calc(var(--safe-t) + 18vh); flex-direction: row-reverse; }
+.lv-meter .m-ic svg { width: calc(56 * var(--u) + 18px); height: calc(56 * var(--u) + 18px); filter: drop-shadow(0 3px 0 rgba(0,0,0,0.3)); }
+.lv-meter .m-val { font-weight: 700; font-size: calc(30 * var(--u) + 10px); color: #ffe56b; line-height: 1; }
+.lv-meter .m-lbl { font-weight: 700; font-size: calc(16 * var(--u) + 6px); line-height: 1.1; }
+.lv-meter.alert .m-val, .lv-meter.alert .m-lbl { color: #ff6b6b; animation: shake 0.5s infinite; }
+@keyframes shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+
+/* --- Progress panel (right) ---------------------------------------------------------- */
+.lv-prog {
+  position: absolute; right: calc(var(--pad) + var(--safe-r)); top: 41vh; width: clamp(190px, calc(360 * var(--u) + 40px), 420px);
+  display: flex; flex-direction: column; gap: calc(14 * var(--u));
+}
+.lv-prog .lv-row { display: flex; align-items: center; gap: calc(8 * var(--u)); }
+.lv-prog .p-ic svg { width: calc(40 * var(--u) + 12px); height: calc(40 * var(--u) + 12px); }
+.lv-prog .p-body { flex: 1; }
+.lv-prog .p-head { display: flex; justify-content: space-between; font-weight: 700; font-size: calc(18 * var(--u) + 6px); }
+.lv-prog .lv-bar { height: calc(14 * var(--u) + 6px); border-radius: 99px; background: #123a5a; border: 2px solid #0d1b3d; overflow: hidden; margin-top: 3px; }
+.lv-prog .lv-bar i { display: block; height: 100%; width: 0; background: linear-gradient(#7ff0ff, #2fb6f0); border-radius: 99px; transition: width 0.3s; box-shadow: inset 0 3px 0 rgba(255,255,255,0.4); }
+.lv-prog .scan-row { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.lv .scan {
+  pointer-events: auto; position: relative; overflow: hidden;
+  padding: calc(8 * var(--u) + 4px) calc(40 * var(--u) + 12px); border-radius: 12px;
+  background: linear-gradient(#ffe98a, #ffc93a); border: 3px solid #d89a12; box-shadow: 0 4px 0 #a8700a;
+  font-weight: 700; font-size: calc(22 * var(--u) + 8px); min-height: 44px;
+}
+.lv .scan::after { content: ''; position: absolute; left: 0; bottom: 0; height: 100%; width: var(--cd, 0%); background: rgba(13,27,61,0.35); }
+.lv .scan:active { transform: translateY(2px); }
+.touch-ui .lv-prog { top: auto; bottom: calc(var(--safe-b) + 48vh); width: clamp(160px, 30vw, 300px); }
+@media (max-height: 520px) { .lv-prog { top: 30vh; } .touch-ui .lv-prog { top: calc(var(--safe-t) + 26vh); bottom: auto; } }
+
+/* --- Timer --------------------------------------------------------------------------------- */
+.lv-timer {
+  position: absolute; right: calc(var(--pad) + var(--safe-r)); bottom: calc(var(--pad) + var(--safe-b));
+  font-weight: 700; font-size: calc(56 * var(--u) + 14px); line-height: 1;
+}
+.touch-ui .lv-timer { bottom: auto; top: calc(var(--safe-t) + 9vh + 40px); font-size: calc(34 * var(--u) + 10px); }
+
+/* --- Hotbar ------------------------------------------------------------------------------------ */
+.lv-hotbar {
+  position: absolute; left: 50%; bottom: calc(var(--pad) + var(--safe-b)); transform: translateX(-50%);
+  display: flex; gap: calc(14 * var(--u));
+}
+.lv-hotbar .slot {
+  pointer-events: auto; position: relative; width: calc(100 * var(--u) + 30px); height: calc(100 * var(--u) + 30px);
+  border-radius: 14px; background: #e3f6ff; border: 3px solid #4aa8e0; box-shadow: 0 4px 0 rgba(13,27,61,0.35);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; color: #0d1b3d;
+}
+.lv-hotbar .slot.on { background: #fff5d6; border-color: #ffc93a; transform: translateY(-4px); }
+.lv-hotbar .slot.pulse { animation: slotPulse 0.9s infinite; }
+@keyframes slotPulse { 50% { box-shadow: 0 0 0 6px rgba(255,255,255,0.65), 0 0 28px 10px rgba(255,255,255,0.55); } }
+.lv-hotbar .slot svg { width: 62%; height: 62%; }
+.lv-hotbar .slot .key { position: absolute; left: 6px; top: 6px; min-width: 22px; height: 22px; font-size: 14px; border-radius: 6px; padding: 0 4px; }
+.lv-hotbar .slot .s-name { font-weight: 700; font-size: calc(14 * var(--u) + 6px); margin-top: -2px; }
+
+/* --- Waypoint marker ---------------------------------------------------------------------------- */
+.lv-marker { position: absolute; left: 0; top: 0; display: none; will-change: transform; }
+.lv-marker .mk-box {
+  position: absolute; left: -32px; top: -78px; width: 64px; height: 64px; border-radius: 14px;
+  background: #e8fbff; border: 3px solid #0d1b3d; box-shadow: 0 0 0 3px #5fe0ff, 0 4px 10px rgba(0,0,0,0.35);
+  display: flex; align-items: center; justify-content: center;
+}
+.lv-marker .mk-box svg { width: 78%; height: 78%; }
+.lv-marker .mk-dist {
+  position: absolute; left: -50px; top: -10px; width: 100px; text-align: center; font-weight: 600; font-size: 14px;
+  background: rgba(13,27,61,0.8); border-radius: 6px; padding: 1px 0;
+}
+.lv-marker .mk-arrow {
+  position: absolute; left: -12px; top: -58px; width: 0; height: 0;
+  border-left: 12px solid transparent; border-right: 12px solid transparent; border-bottom: 18px solid #5fe0ff;
+  transform-origin: 12px 26px; margin-left: 0;
+}
+
+/* --- Hold-to-act cards ------------------------------------------------------------------------- */
+.lv-cards { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); display: flex; gap: 16px; }
+.lv-cards .lv-card {
+  pointer-events: auto; position: relative; overflow: hidden; width: calc(120 * var(--u) + 40px); height: calc(120 * var(--u) + 40px);
+  border-radius: 16px; background: #fff3da; border: 4px solid #0d1b3d; box-shadow: 0 0 0 3px #e8d6b0, 0 6px 0 rgba(13,27,61,0.4);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 8px; color: #0d1b3d;
+  animation: cardIn 0.3s cubic-bezier(.2,1.6,.4,1);
+}
+@keyframes cardIn { from { transform: scale(0.5); opacity: 0; } }
+.lv-cards .lv-card.done { background: #c9ffd9; box-shadow: 0 0 0 3px #2fbf5a, 0 6px 0 rgba(13,27,61,0.4); }
+.lv-cards .lv-card .fill { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; background: rgba(95,224,255,0.45); }
+.lv-cards .lv-card .hold { position: absolute; left: 10px; top: 8px; font-weight: 700; font-size: 15px; }
+.lv-cards .lv-card .key { position: absolute; right: 8px; top: 8px; min-width: 32px; height: 32px; font-size: 18px; }
+.lv-cards .lv-card.done .key { background: #2fbf5a; border-color: #1a8a3a; box-shadow: none; }
+.lv-cards .lv-card.done .key svg { width: 20px; height: 20px; }
+.lv-cards .lv-card > svg { position: relative; width: 46%; height: 46%; }
+.lv-cards .lv-card .c-lbl { position: relative; font-weight: 700; font-size: calc(18 * var(--u) + 7px); color: #fff; }
+
+/* --- Popups, flash, touch use button ---------------------------------------------------------- */
+.lv-pops .pop { position: absolute; transform: translate(-50%, -50%); font-weight: 700; font-size: calc(24 * var(--u) + 10px); animation: popUp 1.1s ease-out forwards; }
+@keyframes popUp { 0% { transform: translate(-50%, -30%) scale(0.5); opacity: 0; } 15% { transform: translate(-50%, -60%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -260%) scale(1); opacity: 0; } }
+.lv-flash { position: absolute; inset: 0; opacity: 0; }
+.lv-flash.go { animation: flash 0.6s ease-out; }
+@keyframes flash { from { opacity: 1; } }
+.lv .lv-use {
+  display: none; pointer-events: auto; position: absolute; right: calc(var(--safe-r) + 26vw); bottom: calc(var(--safe-b) + 6vh);
+  width: clamp(76px, 18vmin, 120px); height: clamp(76px, 18vmin, 120px); border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #8ff0ff, #1fa8e0); border: 4px solid #0d1b3d; box-shadow: 0 5px 0 rgba(13,27,61,0.45);
+  font-weight: 700; font-size: clamp(18px, 4vmin, 26px);
+}
+.lv .lv-use.on { transform: scale(0.92); background: radial-gradient(circle at 40% 35%, #c8ffd4, #2fbf5a); }
+.touch-ui .lv .lv-use { display: block; }
+.touch-ui .lv-hotbar { bottom: calc(var(--safe-b) + 8px); }
+.touch-ui .lv-hotbar .slot { width: clamp(62px, 15vmin, 96px); height: clamp(62px, 15vmin, 96px); }
+@media (orientation: portrait) {
+  .lv-obj { top: calc(var(--safe-t) + 110px); }
+}
+
+/* --- Narrow / portrait screens: smaller panel tucked under the coin pill --- */
+.lv-prog { width: clamp(170px, min(36vw, calc(360 * var(--u) + 40px)), 420px); }
+@media (orientation: portrait) {
+  .lv-prog { top: calc(var(--safe-t) + 190px); width: clamp(160px, 50vw, 300px); gap: 6px; }
+  .lv-prog .p-head { font-size: 14px; }
+  .lv-prog .p-ic svg { width: 26px; height: 26px; }
+  .lv .scan { padding: 6px 22px; font-size: 18px; }
+  .lv-left { top: 34vh; gap: 8px; }
+  .lv-menu svg.ic { width: 62px; height: 62px; }
+  .lv-menu .lbl { font-size: 15px; }
+  .lv-cards { top: 60%; }
+  .touch-ui .lv-prog { top: calc(var(--safe-t) + 120px); bottom: auto; }
+  .touch-ui .lv-meter { top: calc(var(--safe-t) + 250px); }
+  .touch-ui .lv-timer { top: calc(var(--safe-t) + 64px); right: auto; left: 50%; transform: translateX(-50%); font-size: 24px; }
+}
+@media (max-width: 520px) {
+  .lv-obj { font-size: 17px; width: 94vw; }
+  .lv-hotbar .slot { width: 64px; height: 64px; }
+  .lv-hotbar .slot .s-name { font-size: 11px; }
+  .lv-timer { font-size: 34px; }
+  .lv-cards .lv-card { width: 92px; height: 92px; }
+  .lv-cards .lv-card .c-lbl { font-size: 14px; }
+}
+
+/* --- Phone portrait with touch controls: stacked, nothing overlaps --- */
+@media (orientation: portrait) {
+  .touch-ui .lv-timer { top: calc(var(--safe-t) + 8px); left: 50%; right: auto; transform: translateX(-50%); font-size: 22px; }
+  .touch-ui .lv-obj { top: calc(var(--safe-t) + 100px); font-size: 16px; }
+  .touch-ui .lv-prog { top: calc(var(--safe-t) + 150px); right: calc(var(--safe-r) + 8px); width: 52vw; gap: 4px; }
+  .touch-ui .lv-prog .p-head { font-size: 12px; }
+  .touch-ui .lv-prog .lv-bar { height: 10px; }
+  .touch-ui .lv .scan { padding: 4px 16px; font-size: 15px; min-height: 36px; }
+  .touch-ui .lv-meter { top: calc(var(--safe-t) + 150px); left: calc(var(--safe-l) + 8px); right: auto; bottom: auto; flex-direction: row; }
+  .touch-ui .lv-meter .m-ic svg { width: 34px; height: 34px; }
+  .touch-ui .lv-meter .m-val { font-size: 20px; }
+  .touch-ui .lv-meter .m-lbl { font-size: 12px; }
+  .touch-ui .lv-left { top: calc(var(--safe-t) + 215px); }
+  .touch-ui .lv-menu svg.ic { width: 48px; height: 48px; }
+  .touch-ui .lv-menu .lbl { font-size: 13px; }
+  .touch-ui .lv-hotbar { bottom: calc(var(--safe-b) + 150px); }
+  .touch-ui .lv .lv-use { right: calc(var(--safe-r) + 18px); bottom: calc(var(--safe-b) + 250px); }
+  .touch-ui .lv-cards { top: 50%; }
+}
+
+/* --- Phone landscape with touch controls (short screens) --- */
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch-ui .lv-timer { top: calc(var(--safe-t) + 4px); left: 50%; right: auto; transform: translateX(-50%); font-size: 20px; }
+  .touch-ui .lv-obj { top: calc(var(--safe-t) + 30px); font-size: 16px; width: 60vw; }
+  .touch-ui .lv-meter { top: calc(var(--safe-t) + 6px); right: calc(var(--safe-r) + 120px); left: auto; bottom: auto; flex-direction: row; }
+  .touch-ui .lv-meter .m-ic svg { width: 28px; height: 28px; }
+  .touch-ui .lv-meter .m-val { font-size: 18px; }
+  .touch-ui .lv-meter .m-lbl { font-size: 11px; }
+  .touch-ui .lv-prog { top: calc(var(--safe-t) + 26vh); bottom: auto; width: 32vw; gap: 4px; }
+  .touch-ui .lv-prog .p-head { font-size: 12px; }
+  .touch-ui .lv-prog .lv-bar { height: 9px; }
+  .touch-ui .lv .scan { padding: 3px 16px; font-size: 14px; min-height: 34px; }
+  /* SCAN on the left of the panel: the right edge belongs to the small day/night + respawn touch buttons. */
+  .touch-ui .lv-prog .scan-row { justify-content: flex-start; }
+  .touch-ui .lv-left { top: calc(var(--safe-t) + 22vh); gap: 4px; }
+  .touch-ui .lv-menu svg.ic { width: 42px; height: 42px; }
+  .touch-ui .lv-menu .lbl { font-size: 12px; }
+  .touch-ui .lv-hotbar .slot { width: 58px; height: 58px; }
+  /* USE sits above-left of RUN, clear of a 4-5 slot hotbar. */
+  .touch-ui .lv .lv-use { right: calc(var(--safe-r) + 160px); bottom: calc(var(--safe-b) + 84px); width: 70px; height: 70px; }
+  /* The panel stops short of the right edge, where the small day/night + respawn buttons are. */
+  .touch-ui .lv-prog { right: calc(var(--safe-r) + 120px); width: 28vw; }
+  .touch-ui .lv-cards { top: 40%; }
+}
+
+/* --- Scrub streak meter (right of the crosshair) ------------------------------------------- */
+.lv-streak {
+  position: absolute; right: calc(50% + clamp(50px, 7vw, 110px)); top: 44%; transform: translateY(-50%) scale(0.6);
+  opacity: 0; transition: opacity 0.25s, transform 0.25s; text-align: right; --c: #7dffb0;
+  min-width: clamp(90px, 14vw, 170px);
+}
+.lv-streak.on { opacity: 1; transform: translateY(-50%) scale(1); }
+.lv-streak.idle { opacity: 0.55; }
+.lv-streak .st-mult { font-weight: 700; font-size: clamp(30px, calc(52 * var(--u) + 12px), 66px); line-height: 0.95; color: var(--c); }
+.lv-streak .st-word { font-weight: 700; font-size: clamp(14px, calc(20 * var(--u) + 6px), 26px); color: #fff; min-height: 1.1em; letter-spacing: 0.5px; }
+.lv-streak .st-bar { height: 8px; margin-top: 4px; border-radius: 99px; background: rgba(13,27,61,0.55); border: 2px solid #0d1b3d; overflow: hidden; }
+.lv-streak .st-bar i { display: block; height: 100%; width: 0; background: var(--c); border-radius: 99px; transition: width 0.15s linear; }
+.lv-streak.bump .st-mult { animation: stBump 0.45s cubic-bezier(.2,1.8,.4,1); }
+@keyframes stBump { 0% { transform: scale(0.6) rotate(-8deg); } 60% { transform: scale(1.35) rotate(4deg); } }
+
+/* --- Screen edge glow (high streak tiers) -------------------------------------------------- */
+.lv-edge {
+  position: absolute; inset: 0; opacity: 0; transition: opacity 0.4s; --c: #5fe0ff;
+  box-shadow: inset 0 0 clamp(30px, 8vmin, 90px) color-mix(in srgb, var(--c) 70%, transparent);
+}
+
+/* --- Found banner ------------------------------------------------------------------------------ */
+.lv-finds { position: absolute; left: 50%; top: calc(var(--safe-t) + 18vh); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.lv-find {
+  display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 10px; border-radius: 16px;
+  background: linear-gradient(#fff7d6, #ffe08a); border: 4px solid #0d1b3d; box-shadow: 0 0 0 3px #ffc93a, 0 6px 0 rgba(13,27,61,0.4);
+  color: #0d1b3d; animation: findIn 0.5s cubic-bezier(.2,1.6,.4,1); transition: opacity 0.4s, transform 0.4s;
+}
+.lv-find.out { opacity: 0; transform: translateY(-20px) scale(0.9); }
+@keyframes findIn { from { transform: translateY(-30px) scale(0.5); opacity: 0; } }
+.lv-find img { width: clamp(48px, 9vmin, 76px); height: clamp(48px, 9vmin, 76px); object-fit: contain; animation: findSpin 1.2s ease-in-out infinite alternate; }
+@keyframes findSpin { from { transform: rotate(-8deg) scale(1); } to { transform: rotate(8deg) scale(1.08); } }
+.lv-find .f-tag { font-weight: 700; font-size: clamp(13px, 2.2vmin, 18px); color: #ff8a3d; -webkit-text-stroke-width: 3px; }
+.lv-find .f-name { font-weight: 700; font-size: clamp(17px, 3vmin, 26px); color: #fff; }
+.lv-find .f-sub { font-weight: 600; font-size: clamp(12px, 2vmin, 16px); color: #ffe56b; -webkit-text-stroke-width: 3px; }
+
+/* --- Word popups ------------------------------------------------------------------------------- */
+.lv-pops .pop.word { font-size: clamp(22px, calc(34 * var(--u) + 12px), 48px); animation: wordUp 1.3s cubic-bezier(.2,1.4,.4,1) forwards; }
+@keyframes wordUp { 0% { transform: translate(-50%, -50%) scale(0.3) rotate(-10deg); opacity: 0; } 18% { transform: translate(-50%, -80%) scale(1.25) rotate(3deg); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%, -220%) scale(1); opacity: 0; } }
+
+/* --- Results: stars + collection book (rendered inside the lobby's panel) ---------------------- */
+.lv-stars { display: flex; justify-content: center; gap: clamp(6px, 2vw, 18px); margin: 4px 0 10px; }
+.lv-stars .star { width: clamp(52px, 13vmin, 92px); height: clamp(52px, 13vmin, 92px); opacity: 0.25; filter: grayscale(1); transform: scale(0.7); transition: transform 0.4s cubic-bezier(.2,1.8,.4,1), opacity 0.2s, filter 0.2s; }
+.lv-stars .star.on { opacity: 1; filter: none; transform: scale(1); }
+.lv-stars .star:nth-child(2) { margin-top: -14px; }
+.lv-res-row { display: flex; justify-content: space-between; gap: 12px; font-size: clamp(15px, 2.4vmin, 19px); line-height: 1.6; color: #0d1b3d; }
+.lv-res-row b { font-weight: 700; }
+.lv-res-row .why { opacity: 0.6; font-size: 0.85em; }
+.lv-res-big { text-align: center; font-weight: 700; font-size: clamp(26px, 5vmin, 40px); color: #e0a400; margin: 6px 0 2px; }
+.lv-res-finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
+.lv-res-finds img { width: 48px; height: 48px; object-fit: contain; background: #fff3da; border-radius: 10px; border: 2px solid #e8d6b0; }
+.lv-book { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(84px, 22vw, 120px), 1fr)); gap: 10px; max-width: 640px; margin: 0 auto; }
+.lv-book .bk { position: relative; display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: 14px; background: #fff3da; border: 3px solid #e8d6b0; color: #0d1b3d; text-align: center; }
+.lv-book .bk img { width: 64px; height: 64px; object-fit: contain; }
+.lv-book .bk.no img { filter: brightness(0) opacity(0.25); }
+.lv-book .bk .n { font-weight: 700; font-size: 13px; line-height: 1.15; }
+.lv-book .bk .c { position: absolute; right: 6px; top: 4px; font-weight: 700; font-size: 13px; color: #2f8f4a; }
+.lv-book .bk.crit { background: #e2ffe9; border-color: #a8e8b8; }
+.lv-book-head { text-align: center; color: #0d1b3d; font-size: clamp(14px, 2.4vmin, 18px); margin-bottom: 10px; }
+
+/* --- Cinematic: hide the busy HUD while the camera sweeps the finished pool --- */
+.lv.cine > :not(.lv-flash):not(.lv-pops):not(.lv-finds) { opacity: 0; transition: opacity 0.4s; pointer-events: none !important; }
+
+/* --- Small screens / touch ------------------------------------------------------------------------ */
+@media (orientation: portrait) {
+  .lv-streak { left: auto; right: calc(var(--safe-r) + 10px); top: 46%; min-width: 0; text-align: right; }
+  .lv-finds { top: calc(var(--safe-t) + 150px); }
+  .touch-ui .lv-finds { top: calc(var(--safe-t) + 128px); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .lv-streak { top: 52%; }
+  .lv-streak .st-mult { font-size: 30px; }
+  .lv-streak .st-word { font-size: 13px; }
+  .lv-finds { top: calc(var(--safe-t) + 64px); }
+  .lv-find { padding: 4px 12px 4px 6px; }
+  .lv-find img { width: 40px; height: 40px; }
+}
+@media (max-width: 520px) {
+  .lv-find .f-name { font-size: 16px; }
+}
+
+/* Left menu: cap icon size by height so 4 buttons never reach the bottom-left meter. */
+.lv-menu svg.ic { width: min(calc(80 * var(--u) + 26px), 9.5vh); height: min(calc(80 * var(--u) + 26px), 9.5vh); }
+.lv-menu .lbl { font-size: min(calc(20 * var(--u) + 6px), 3.2vh); }
+.lv-left { gap: min(calc(14 * var(--u)), 1.4vh); }
+@media (max-height: 700px) { .lv-left { top: max(calc(var(--safe-t) + 100px), 24vh); } }
+.lv-friend { display: block; width: 100%; min-height: 44px; margin-top: 8px; }

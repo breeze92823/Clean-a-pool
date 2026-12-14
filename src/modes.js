@@ -11,7 +11,16 @@ const listeners = new Set()
 export const getMode = () => mode
 export const isFirstPerson = () => mode === 'player'
 
+// A level can pin one mode (first person only in the pool levels); null frees it.
+let locked = null
+export function lockMode(next) {
+  locked = null
+  if (next) setMode(next)
+  locked = next
+}
+
 export function setMode(next) {
+  if (locked) return
   if (!MODES.includes(next) || next === mode) return
   mode = next
   for (const fn of listeners) fn(mode)

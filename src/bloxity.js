@@ -2,6 +2,8 @@
 // here may throw when the SDK is missing: a blocked sdk.bloxity.io leaves the
 // game fully playable on the default avatar and keyboard controls.
 // Docs: https://docs.bloxity.io/#html5
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { GAME_SLUG, GAME_TITLE, SETTINGS, DEV_MODE, coerceSetting } from './config.js'
 
 export function sdk() {
@@ -24,6 +26,11 @@ const proportionListeners = new Set()
 const authListeners = new Set()
 const settingListeners = new Set()
 const respawnListeners = new Set()
+const playerListeners = new Set()
+const chatListeners = new Set()
+const badgeListeners = new Set()
+const adStartListeners = new Set()
+const adEndListeners = new Set()
 const unsubscribers = []
 
 function emit(listeners, ...args) {
@@ -61,6 +68,80 @@ export function onRespawnRequest(fn) {
   respawnListeners.add(fn)
   return () => respawnListeners.delete(fn)
 }
+
+// A call into an SDK namespace that older builds may not have: never throws.
+function optional(fn, fallback) {
+  try {
+    return fn() ?? fallback
+  } catch {
+    return fallback
+  }
+}
+function listen(set, fn) {
+  set.add(fn)
+  return () => set.delete(fn)
+}
+
+// --- Environment --------------------------------------------------------
+// The told environment (prod when nothing was told): the only source of Boxity URLs.
+const PROD = { env: 'prod', apiUrl: 'https://api.bloxity.io', playUrl: 'https://play.bloxity.io', portalUrl: 'https://bloxity.io', staticUrl: 'https://static.bloxity.io' }
+export function environment() {
+  const told = typeof window !== 'undefined' ? window.BLOXITY_ENV : null
+  return optional(() => sdk()?.environment?.(), told?.apiUrl ? told : PROD)
+}
+
+// The signed-in player's token for our game server to verify ('' for guests).
+export const getToken = () => optional(() => sdk()?.auth.getToken?.(), '') || ''
+
+// --- Portal events, chat, badges, ads, leaderboards ----------------------
+export const onPlayerEvent = (fn) => listen(playerListeners, fn) // (event, data)
+export const onChat = (fn) => listen(chatListeners, fn)
+export const onBadgeEarned = (fn) => listen(badgeListeners, fn)
+export function onAdBreak(start, end) {
+  listen(adStartListeners, start)
+  listen(adEndListeners, end)
+}
+export function showBubble(THREE, target, message) {
+  optional(() => {
+    const chat = sdk().chat
+    chat.attachBubble(THREE, target, chat.bubbleText(message), { height: 3, scale: 0.55 })
+  })
+}
+export const adsAvailable = () => !!optional(() => sdk()?.ads?.isAvailable(), false)
+// { status, rewardToken? }; reward only on 'completed'.
+export async function showRewarded(placement) {
+  try {
+    return (await sdk()?.ads?.showRewarded(placement)) || { status: 'disabled' }
+  } catch {
+    return { status: 'error' }
+  }
+}
+export const declareScreens = (screens) => void optional(() => sdk()?.ads?.declareScreens(screens))
+export const adScreen = (name) => void optional(() => sdk()?.ads?.screen(name))
+export const defineLeaderboards = (boards) => void optional(() => sdk()?.leaderboard?.define(boards))
+
+// "X joined you" toasts (Boxity shows them for friends only).
+export const reportPlayer = (username, alreadyThere) =>
+  void optional(() => (alreadyThere ? sdk()?.game.playerInRoom(username) : sdk()?.game.playerJoined(username)))
+
+export const isEmbedded = () => !!optional(() => sdk()?.portal.isEmbeddedInLegion(), false)
+
+// --- Looks ---------------------------------------------------------------
+export const getCharacter = async (equipped) =>
+  (await (equipped ? sdk()?.avatar.getCharacterFor?.(equipped) : sdk()?.avatar.getCharacter?.())) || null
+export const getOutfitKey = () => optional(() => sdk()?.avatar.getOutfitKey?.(), '') || ''
+export const getOutfitKeyFor = (avatar) => optional(() => sdk()?.avatar.getOutfitKeyFor?.(avatar), '') || ''
+// The platform character kit on our player.glb (we keep applying proportions ourselves).
+export async function dressKit(root, outfitKey) {
+  try {
+    const kit = sdk()?.character
+    return (await kit?.dress({ THREE, GLTFLoader, root, outfitKey, proportions: 'game' })) || null
+  } catch {
+    return null
+  }
+}
+export const accessorySlots = () => optional(() => sdk()?.avatar.getAccessorySlots?.(), [])
+export const accessoryUrls = (field, id) => optional(() => sdk()?.avatar.getAccessoryUrls?.(field, id), null)
 
 // --- Auth ---------------------------------------------------------------
 // The SDK fires onUserChanged immediately with a null user, then again once the
@@ -112,13 +193,7 @@ export function getPfp() {
   const raw = authState.user?.pfp || authState.guest?.pfp
   if (typeof raw !== 'string' || !raw) return ''
   try {
-    let base = 'https://static.bloxity.io'
-    try {
-      base = sdk()?.environment?.()?.staticUrl || base
-    } catch {
-      // Older SDK builds have no environment().
-    }
-    const url = new URL(raw, base)
+    const url = new URL(raw, environment().staticUrl)
     return /^https?:$/.test(url.protocol) ? url.href : ''
   } catch {
     return ''
@@ -178,10 +253,17 @@ export function init() {
     }
 
     unsubscribers.push(
-      SDK.player.onEvent((event) => {
+      SDK.player.onEvent((event, data) => {
         if (event === 'respawn_request') emit(respawnListeners)
+        emit(playerListeners, event, data)
       }),
     )
+    // Opted in as soon as init is done, so the emote button is there from the start.
+    optional(() => SDK.game.registerFeature('emotes'))
+    optional(() => SDK.chat.onMessage((m) => emit(chatListeners, m)))
+    optional(() => SDK.ads.onBreakStart(() => emit(adStartListeners)))
+    optional(() => SDK.ads.onBreakEnd(() => emit(adEndListeners)))
+    optional(() => SDK.badges.onEarned((badge) => emit(badgeListeners, badge)))
 
     SDK.game.loadingStep('Building the island')
   } catch (err) {
@@ -379,5 +461,55 @@ export function requestFullscreen(on) {
     else SDK.portal.exitFullscreen()
   } catch {
     // Ignore.
+  }
+}
+
+// --- Identity + friends for the game server (net.js) ---------------------------------
+// The signed-in Bloxity id, else a stable per-browser guest id (`guest-...`: the server never
+// saves guests).
+export function userId() {
+  const u = authState.user
+  const id = u?.id ?? u?.userId ?? u?._id
+  return id ? String(id) : guestId()
+}
+
+// This browser's own guest id: the server keeps a signed-out player's progress under it, and
+// hands that progress to the account they make.
+let guest = ''
+export function guestId() {
+  if (guest) return guest
+  let g = ''
+  try {
+    g = localStorage.getItem('clean-a-pool.guest') || ''
+    if (!g) localStorage.setItem('clean-a-pool.guest', (g = `guest-${Math.random().toString(36).slice(2, 12)}`))
+  } catch {
+    g = `guest-${Math.random().toString(36).slice(2, 12)}`
+  }
+  guest = g
+  return g
+}
+
+// Friend requests (docs: social.sendFriendRequest), for the players you just cleaned with.
+export const canAddFriends = () => !!authState.user && typeof sdk()?.social?.sendFriendRequest === 'function'
+export async function sendFriendRequest(userId) {
+  try {
+    return (await sdk().social.sendFriendRequest(userId)) || { success: false }
+  } catch {
+    return { success: false }
+  }
+}
+
+// The signed-in player's friends' user ids, for Friends Only parties. Best effort: the SDK's
+// social API differs between builds, so every shape is probed and [] means "unknown".
+export async function getFriendIds() {
+  try {
+    const S = sdk()
+    const fn = S?.social?.getFriends || S?.friends?.list || S?.auth?.getFriends
+    if (typeof fn !== 'function') return []
+    const list = await fn.call(S.social || S.friends || S.auth)
+    const arr = Array.isArray(list) ? list : list?.friends || list?.data || []
+    return arr.map((f) => String(f?.id ?? f?.userId ?? f?._id ?? f)).filter((v) => v && v !== 'undefined').slice(0, 500)
+  } catch {
+    return []
   }
 }

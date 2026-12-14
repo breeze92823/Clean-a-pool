@@ -13,6 +13,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {
   Color,
   FrontSide,
+  Group,
+  Matrix4,
+  Quaternion,
+  Vector3,
   MeshStandardMaterial,
   NearestFilter,
   NearestMipmapLinearFilter,
@@ -20,7 +24,8 @@ import {
   TextureLoader,
 } from 'three'
 import { MATERIAL_PBR, PLAYER_DIMS, PROPORTIONS, RIG, RIG_HEIGHT, clamp } from '../config.js'
-import { AVATAR_SLOTS, assetUrl, composedSkinUrl, describeItem, isEquipped, itemUrls, partUrl, skinUrl } from './cdn.js'
+import * as bloxity from '../bloxity.js'
+import { AVATAR_SLOTS, assetUrl, composedSkinUrl, describeItem, isEquipped, itemUrls, partUrl, restUrls, skinUrl } from './cdn.js'
 
 const HAT_LIFT = 0.8
 
@@ -171,27 +176,8 @@ async function applyItem(root, slot, id) {
     texture: assetUrl(item?.assetPaths?.texture) || fallback.texture,
   }
   if (!urls.mesh) return
-  let object
-  try {
-    object = await objLoader.loadAsync(urls.mesh)
-  } catch (err) {
-    console.warn('[avatarLoader] accessory failed to load', urls.mesh, err)
-    return
-  }
-  let texture = null
-  try {
-    if (!urls.texture) throw new Error('no texture')
-    texture = configureItemTexture(await textureLoader.loadAsync(urls.texture))
-  } catch {
-    // An untextured accessory still reads better than skipping it outright.
-  }
-  object.traverse((o) => {
-    if (!o.isMesh) return
-    o.castShadow = true
-    o.material = new MeshStandardMaterial(
-      texture ? { map: texture, ...MATERIAL_PBR.PLAYER } : { color: '#cccccc', ...MATERIAL_PBR.PLAYER },
-    )
-  })
+  const object = await loadMesh(urls)
+  if (!object) return
   // Hats are authored for the portal rig, whose renderer parents them to the
   // head bone lifted 0.8 up; at the bone origin they sink into the head.
   if (slot.at) object.position.set(...slot.at)
@@ -220,19 +206,114 @@ export async function attachEquippedAccessories(root, equipped, { signal, skinTe
   if (!root || !equipped) return
   try {
     ownMaterials(root)
+    const rest = restPose(root) // captured before any animation or proportions
     equipped = await withForcedHead(equipped)
     if (signal?.aborted) return
     await applySkin(root, equipped, skinTextureUrl)
     if (signal?.aborted) return
     // Slots load in parallel; each one swallows its own failure.
     await Promise.all(
-      AVATAR_SLOTS.filter((slot) => isEquipped(equipped[slot.key])).map((slot) =>
-        slot.kind === 'part' ? applyPart(root, slot, equipped[slot.key]) : applyItem(root, slot, equipped[slot.key]),
-      ),
+      allSlots()
+        .filter((slot) => isEquipped(equipped[slot.key]))
+        .map((slot) => {
+          if (slot.kind === 'part') return applyPart(root, slot, equipped[slot.key])
+          if (slot.kind === 'rest') return applyRest(root, slot, equipped[slot.key], rest)
+          return applyItem(root, slot, equipped[slot.key])
+        }),
     )
   } catch (err) {
     console.warn('[avatarLoader] equipping avatar failed', err)
   }
+}
+
+// Our slots plus any the SDK's registry lists that we don't know yet.
+function allSlots() {
+  const known = new Set(AVATAR_SLOTS.map((s) => s.key))
+  const extra = bloxity
+    .accessorySlots()
+    .filter((s) => !known.has(s.field) && s.bone)
+    .map((s) => ({ key: s.field, kind: 'rest', registry: true, bone: s.bone, mirror: s.mirrorBone, origin: s.origin || [0, 0, 0] }))
+  return [...AVATAR_SLOTS, ...extra]
+}
+
+// bone name -> inverse of its rest transform in model space.
+function restPose(root) {
+  root.updateMatrixWorld(true)
+  const model = root.matrixWorld.clone().invert()
+  const out = new Map()
+  for (const [name, node] of Object.entries(root.nodes || {})) out.set(name, model.clone().multiply(node.matrixWorld).invert())
+  return out
+}
+
+async function loadMesh(urls) {
+  let object
+  try {
+    object = await objLoader.loadAsync(urls.mesh)
+  } catch (err) {
+    console.warn('[avatarLoader] accessory failed to load', urls.mesh, err)
+    return null
+  }
+  let texture = null
+  try {
+    if (!urls.texture) throw new Error('no texture')
+    texture = configureItemTexture(await textureLoader.loadAsync(urls.texture))
+  } catch {
+    // An untextured accessory still reads better than skipping it outright.
+  }
+  object.traverse((o) => {
+    if (!o.isMesh) return
+    o.castShadow = true
+    o.material = new MeshStandardMaterial(texture ? { map: texture, ...MATERIAL_PBR.PLAYER } : { color: '#cccccc', ...MATERIAL_PBR.PLAYER })
+  })
+  return object
+}
+
+async function applyRest(root, slot, id, rest) {
+  if (!root.nodes[slot.bone]) return // the procedural fallback has no leaf bones
+  const item = await describeItem(id)
+  const fallback = slot.registry ? bloxity.accessoryUrls(slot.key, id) || {} : restUrls(slot, id)
+  const mesh = assetUrl(item?.assetPaths?.mesh) || fallback.mesh
+  if (!mesh) return
+  const object = await loadMesh({ mesh, texture: assetUrl(item?.assetPaths?.texture) || fallback.texture })
+  if (!object) return
+  const place = (bone, copy, flip) => {
+    const anchor = root.nodes[bone]
+    if (!anchor) return
+    const m = rest.get(bone).clone()
+    if (flip) m.multiply(new Matrix4().makeScale(-1, 1, 1))
+    m.multiply(new Matrix4().makeTranslation(...slot.origin))
+    if (bone.endsWith('_leaf')) return follow(root, anchor, copy, m)
+    m.decompose(copy.position, copy.quaternion, copy.scale)
+    anchor.add(copy)
+  }
+  if (slot.mirror) place(slot.mirror, object.clone(), true)
+  place(slot.bone, object, false)
+}
+
+// An arm or leg slider stretches the bones; what hangs on a wrist or ankle must not stretch with
+// them. So `object` is not parented to the bone: each time matrices update it takes the bone's
+// position and rotation, the character's own scale, and then its offset.
+const followPos = new Vector3()
+const followTurn = new Quaternion()
+const followScale = new Vector3()
+const boneTurn = new Quaternion()
+const unused = new Vector3()
+const modelSpace = new Matrix4()
+const turnMatrix = new Matrix4()
+function follow(root, bone, object, offset) {
+  const holder = new Group()
+  holder.add(object)
+  holder.updateMatrixWorld = function () {
+    bone.updateWorldMatrix(true, false)
+    // The bone's turn within the model (the character's height stretch stays outside it).
+    modelSpace.copy(root.matrixWorld).invert().multiply(bone.matrixWorld).decompose(unused, boneTurn, unused)
+    root.matrixWorld.decompose(unused, followTurn, followScale)
+    followPos.setFromMatrixPosition(bone.matrixWorld)
+    this.matrixWorld.compose(followPos, followTurn, followScale).multiply(turnMatrix.makeRotationFromQuaternion(boneTurn)).multiply(offset)
+    for (const child of this.children) child.updateMatrixWorld(true)
+  }
+  holder.updateWorldMatrix = holder.updateMatrixWorld
+  root.add(holder)
 }
 
 function prop(proportions, key) {
