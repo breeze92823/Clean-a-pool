@@ -1,15 +1,20 @@
 /* Lobby screens (screens.js). Cream panels with cyan headers, chunky outlined text. */
-.hud-modal.bare { padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) calc(8px + var(--safe-b)) calc(8px + var(--safe-l)); }
+.hud-modal.bare { padding: max(calc(8px + var(--safe-t)), var(--toolbar, 0px)) calc(8px + var(--safe-r)) calc(8px + var(--safe-b)) calc(8px + var(--safe-l)); }
 .screen-root { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; height: 100%; pointer-events: none; }
 .screen-root > * { pointer-events: auto; }
 .screen-root button svg.cur, .screen-root .sc-chip svg.cur, .screen-root .sk-price svg.cur { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; }
 .screen-root b, .screen-root h2, .screen-root h3, .screen-root h4 { font-weight: 700; }
 
+/* Screens are sized in dvh; the room under Boxity's toolbar is smaller, so they are capped to it too. */
+.screen-root { min-height: 0; }
+/* The wheel and its buttons can be taller than a short screen: scroll rather than spill upwards. */
+.scr-spin .screen-root { overflow: auto; align-content: safe center !important; }
+
 /* --- Panel chrome --------------------------------------------------------------------------- */
 .sc-panel {
   display: flex;
   flex-direction: column;
-  max-height: min(820px, 94dvh);
+  max-height: min(820px, 94dvh, 100%);
   border-radius: 14px;
   background: #fff3dc;
   color: #18305e;
@@ -333,6 +338,7 @@
   .side-tabs { flex-direction: row; gap: 8px; width: 100%; justify-content: center; align-self: auto; }
   .hud .side-tab { min-height: 44px; width: auto; flex: 1; max-width: 160px; }
   .inv-panel { width: 96vw; height: calc(94dvh - 56px); }
+  .inv-panel { max-height: calc(100% - 52px); }
   .tool-detail { display: none; }
   .pet-row { grid-template-columns: 1fr; }
   .gp-layout { grid-template-columns: 1fr; }

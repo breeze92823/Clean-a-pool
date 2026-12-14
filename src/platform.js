@@ -3,9 +3,11 @@
 // is a no-op without the SDK.
 import * as THREE from 'three'
 import * as bloxity from './bloxity.js'
+import { openPositions, skipFor, windowParts, WINDOW_SLOTS } from './adroom.js'
 import { createEmotePlayer } from './avatar/emotes.js'
 import { setPaused } from './lobby/audio.js'
 import { setKnobs } from './knobs.js'
+import './adroom.css'
 import { on, send } from './net.js'
 
 // Boards the game server reports to (backend src/platform.ts BOARDS): declaring them here is what
@@ -18,11 +20,23 @@ const BOARDS = [
   { id: 'fastest', label: 'Fastest Clear', order: 'asc', format: 'time' },
 ]
 // No menu screen (the game starts in the plaza) and no death screen (nobody can die).
-const SCREENS = { lobby: {}, panel: {}, results: {}, gameplay: {} }
+// Banners are only asked for around a window (adroom.js); while walking and cleaning the HUD has the edges.
+const SCREENS = { lobby: {}, panel: { slots: WINDOW_SLOTS }, results: { slots: WINDOW_SLOTS }, gameplay: {} }
+const WINDOW_SIZES = Object.fromEntries(WINDOW_SLOTS.map((s) => [s.position, s.sizes[0]]))
 
 export function createPlatform({ player, playerGroup, lobby }) {
   let paused = false
   let screen = ''
+  let reported = ''
+  let shownWindow = -1
+  let dirty = false // the window resized or grew since its banner room was measured
+  let watched = [] // the window parts `resized` observes
+  const resized = new ResizeObserver(() => {
+    dirty = true
+  })
+  window.addEventListener('resize', () => {
+    dirty = true
+  })
   const emote = createEmotePlayer()
 
   bloxity.defineLeaderboards(BOARDS)
@@ -38,6 +52,27 @@ export function createPlatform({ player, playerGroup, lobby }) {
       setPaused(false)
     },
   )
+
+  // Tells Boxity the screen showing, and which banner positions to leave empty on it.
+  function reportScreen(name) {
+    const parts = name === 'panel' || name === 'results' ? windowParts() : []
+    // Only on new parts: observe() reports once by itself, which would re-measure every frame.
+    if (parts.length !== watched.length || parts.some((el, i) => el !== watched[i])) {
+      resized.disconnect()
+      for (const el of parts) resized.observe(el)
+      watched = parts
+    }
+    const open = openPositions(parts)
+    // The HUD behind the window makes way for the banners (adroom.css).
+    document.body.classList.toggle('ad-room', open.length > 0 && bloxity.isEmbedded())
+    const key = `${name}|${open}`
+    if (key === reported) return
+    reported = key
+    const sizes = Object.fromEntries(open.map((p) => [p, WINDOW_SIZES[p]]))
+    // A phone-width bottom banner: let Boxity pick from the declared sizes.
+    if (window.innerWidth < 744) delete sizes['bottom-center']
+    bloxity.adScreen(name, { skip: skipFor(open), sizes })
+  }
 
   function stopEmote() {
     if (!emote.active) return
@@ -71,9 +106,12 @@ export function createPlatform({ player, playerGroup, lobby }) {
     },
     // Each frame, after the avatar animator. `name` is the screen now showing.
     update(name) {
-      if (name !== screen) {
+      const win = lobby.hud.windowId
+      if (name !== screen || win !== shownWindow || dirty) {
         screen = name
-        bloxity.adScreen(name)
+        shownWindow = win
+        dirty = false
+        reportScreen(name)
       }
       // An emote stops as soon as the player moves.
       if (emote.active && (!player.grounded || Math.hypot(player.velocity.x, player.velocity.z) > 0.5)) stopEmote()

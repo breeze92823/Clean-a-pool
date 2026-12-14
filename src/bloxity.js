@@ -117,7 +117,8 @@ export async function showRewarded(placement) {
   }
 }
 export const declareScreens = (screens) => void optional(() => sdk()?.ads?.declareScreens(screens))
-export const adScreen = (name) => void optional(() => sdk()?.ads?.screen(name))
+// options: { skip: [positions left empty], sizes: { position: size } }.
+export const adScreen = (name, options) => void optional(() => sdk()?.ads?.screen(name, options))
 export const defineLeaderboards = (boards) => void optional(() => sdk()?.leaderboard?.define(boards))
 
 // "X joined you" toasts (Boxity shows them for friends only).

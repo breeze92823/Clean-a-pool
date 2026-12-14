@@ -1,0 +1,8 @@
+/* While banners sit beside a window (body.ad-room, platform.js), the HUD behind the window's
+   backdrop hides so no banner lands on it. The coin pill stays. */
+.ad-room .hud-offers,
+.ad-room .hud-side,
+.ad-room .hud-bl,
+.ad-room .hud-leavebar,
+.ad-room .lv,
+.ad-room .touch-root { visibility: hidden; }

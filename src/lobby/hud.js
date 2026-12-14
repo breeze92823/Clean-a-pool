@@ -158,8 +158,13 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
 
   // --- Layout around the platform's reserved areas ---
   let reserved = []
+  let api = null
   bloxity.onReservedAreas((areas) => {
     reserved = areas
+    // Windows open below Boxity's toolbar (hud.css); banner room is measured again when it moves.
+    const toolbar = areas.filter((a) => a.id === 'toolbar').reduce((m, a) => Math.max(m, a.top + a.height), 0)
+    root.style.setProperty('--toolbar', `${toolbar}px`)
+    if (api) api.windowId++
     layout()
   })
   function bottomOf(x0, x1, y0 = 0) {
@@ -241,7 +246,7 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
 
   // --- API ---
   let toastCount = 0
-  const api = {
+  api = {
     root,
     layout,
     setThumbs() {
@@ -363,6 +368,7 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
       api.current = spec
       api.rerender = () => spec.refresh?.()
       spec.build(root)
+      api.windowId++
       sfx.open()
     },
     open(spec) {
@@ -410,6 +416,7 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
           api.current = null // its onClose must not run: leave() decides what happens
           modal.classList.remove('show')
           modal.innerHTML = ''
+          api.windowId++
           spec.leave()
         })
         modal.appendChild(leave)
@@ -421,6 +428,7 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
       api.current = spec
       api.rerender = render
       render()
+      api.windowId++
       sfx.open()
     },
     close() {
@@ -429,6 +437,7 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
       modal.innerHTML = ''
       api.current?.onClose?.()
       api.current = null
+      api.windowId++
       sfx.close()
     },
     isOpen: () => modal.classList.contains('show'),
@@ -442,6 +451,7 @@ export function createHud({ sfx, onMenu, onOffer, onPrompt, onMute, thumb }) {
       }
     },
     current: null,
+    windowId: 0, // changes whenever a window opens or closes (platform.js measures banner room)
     rerender: () => {},
     el,
     tap,
